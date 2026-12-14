@@ -202,6 +202,44 @@ releases:
     secrets:
       - services/postgresql/postgresql.credentials.yaml
 
+  - name: strimzi-kafka-operator
+    chart: oci://quay.io/strimzi-helm/strimzi-kafka-operator
+    version: 0.51.0
+    condition: cdc.enabled
+    namespace: ampere
+    labels:
+      app: ampere-cdc-operator
+      tier: data-processing
+    values:
+      - services/cdc/operator.values.yaml.gotmpl
+
+  - name: ampere-cdc
+    chart: ./services/cdc
+    condition: cdc.enabled
+    namespace: ampere
+    labels:
+      app: ampere-cdc
+      tier: data-processing
+    values:
+      - services/cdc/values.yaml.gotmpl
+    needs:
+      - ampere/strimzi-kafka-operator
+      - ampere/external-secrets-resources
+      - ampere/postgresql
+
+  - name: kafbat
+    chart: ./services/kafbat
+    condition: cdc.kafbat.enabled
+    namespace: ampere
+    labels:
+      app: kafbat
+      tier: data-processing
+    values:
+      - services/kafbat/values.yaml.gotmpl
+    needs:
+      - ampere/ampere-cdc
+      - ampere/ingress-resources
+
   - name: minio
     chart: ./services/minio
     namespace: ampere

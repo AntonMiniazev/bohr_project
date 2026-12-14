@@ -364,6 +364,7 @@ resource "libvirt_domain" "worker" {
   memory    = each.value.memory
   unit      = "MiB"
   vcpu      = each.value.vcpu
+  cpu       = each.value.cpu_mode == null ? null : { mode = each.value.cpu_mode }
   type      = "kvm"
   running   = true
   autostart = true

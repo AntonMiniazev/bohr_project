@@ -1,0 +1,18 @@
+{{- if .Values.kafkaLan.host }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ampere-cdc-kafka-lan
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  selector:
+    strimzi.io/cluster: ampere-cdc
+    strimzi.io/pool-name: single
+    strimzi.io/broker-role: "true"
+  ports:
+    - name: kafka-tls
+      port: {{ .Values.kafkaLan.port }}
+      targetPort: {{ .Values.kafkaLan.port }}
+      nodePort: {{ .Values.kafkaLan.nodePort }}
+{{- end }}

@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafbat
+data:
+  application.yml: |
+    kafka:
+      clusters:
+        - name: ampere-cdc
+          bootstrap-servers: ampere-cdc-kafka-bootstrap:9093
+          read-only: true
+          properties:
+            security.protocol: SSL
+            ssl.truststore.type: PEM
+            ssl.truststore.location: /etc/kafbat/tls/ca.crt
+          kafka-connect:
+            - name: ampere-cdc-connect
+              address: http://ampere-cdc-connect-connect-api:8083
+    auth:
+      type: LOGIN_FORM
+    spring:
+      security:
+        user:
+          name: ampere
+          password: ${KAFBAT_LOGIN_PASSWORD}
+    server:
+      forward-headers-strategy: framework

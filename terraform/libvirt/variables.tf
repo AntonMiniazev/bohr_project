@@ -80,11 +80,12 @@ variable "fleet" {
       mac      = string
     })
     worker_nodes = map(object({
-      memory  = number
-      vcpu    = number
-      disk_gb = number
-      ip      = string
-      mac     = string
+      memory   = number
+      vcpu     = number
+      disk_gb  = number
+      ip       = string
+      mac      = string
+      cpu_mode = optional(string)
     }))
   })
 }

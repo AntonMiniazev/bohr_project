@@ -12,10 +12,29 @@ prometheusOperator:
 prometheus:
   prometheusSpec:
     retention: 3d
+    retentionSize: 7GB
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: {{ .Environment.Values.global.storageClass }}
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 10Gi
     nodeSelector:
       kubernetes.io/hostname: {{ .Environment.Values.monitoring.node }}
 
 grafana:
+  # The node-local volume is already owned by Grafana's UID and GID.
+  initChownData:
+    enabled: false
+  deploymentStrategy:
+    type: Recreate
+  persistence:
+    enabled: true
+    storageClassName: {{ .Environment.Values.global.storageClass }}
+    accessModes: [ReadWriteOnce]
+    size: 2Gi
   nodeSelector:
     kubernetes.io/hostname: {{ .Environment.Values.monitoring.node }}
   ingress:

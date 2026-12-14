@@ -1,0 +1,87 @@
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: single
+  labels:
+    strimzi.io/cluster: ampere-cdc
+spec:
+  replicas: 1
+  roles: [controller, broker]
+  storage:
+    type: persistent-claim
+    size: 10Gi
+    class: {{ required "CDC storageClass is required" .Values.storageClass | quote }}
+    deleteClaim: false
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1536Mi
+    limits:
+      memory: 2560Mi
+  template:
+    pod:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [{{ required "CDC node is required" .Values.node | quote }}]
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: ampere-cdc
+spec:
+  kafka:
+    version: 4.2.0
+    listeners:
+      - name: tls
+        port: 9093
+        type: internal
+        tls: true
+        networkPolicyPeers:
+          - podSelector:
+              matchLabels:
+                strimzi.io/name: ampere-cdc-connect-connect
+      - name: windows
+        port: 19093
+        type: internal
+        tls: true
+        configuration:
+          brokers:
+            - broker: 0
+              advertisedHost: localhost
+              advertisedPort: 19093
+        networkPolicyPeers:
+          - podSelector:
+              matchLabels:
+                strimzi.io/name: ampere-cdc-connect-connect
+      {{- with .Values.kafkaLan.host }}
+      - name: lan
+        port: {{ $.Values.kafkaLan.port }}
+        type: internal
+        tls: true
+        configuration:
+          brokers:
+            - broker: 0
+              advertisedHost: {{ . | quote }}
+              advertisedPort: {{ $.Values.kafkaLan.port }}
+        networkPolicyPeers:
+          - ipBlock:
+              cidr: {{ $.Values.kafkaLan.proxySourceCidr | quote }}
+      {{- end }}
+    config:
+      default.replication.factor: 1
+      offsets.topic.replication.factor: 1
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      min.insync.replicas: 1
+      auto.create.topics.enable: false
+    metricsConfig:
+      type: jmxPrometheusExporter
+      valueFrom:
+        configMapKeyRef:
+          name: ampere-cdc-metrics
+          key: kafka.yaml

@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ampere-cdc-metrics
+data:
+  kafka.yaml: |
+    lowercaseOutputName: true
+    rules:
+      - pattern: 'kafka.server<type=BrokerTopicMetrics, name=(MessagesInPerSec|BytesInPerSec|BytesOutPerSec)><>Count'
+        name: kafka_broker_$1_total
+        type: COUNTER
+  connect.yaml: |
+    lowercaseOutputName: true
+    rules:
+      - pattern: 'kafka.connect<type=connector-task-metrics, connector=(.+), task=(.+)><>status: ([a-z-]+)'
+        name: kafka_connect_task_status
+        value: 1
+        labels:
+          connector: "$1"
+          task: "$2"
+          status: "$3"
+      - pattern: 'kafka.connect<type=source-task-metrics, connector=(.+), task=(.+)><>source-record-write-total'
+        name: kafka_connect_source_records_total
+        type: COUNTER
+        labels:
+          connector: "$1"
+          task: "$2"
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: ampere-cdc
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchExpressions:
+      - key: strimzi.io/kind
+        operator: In
+        values: [Kafka, KafkaConnect]
+      - key: strimzi.io/cluster
+        operator: In
+        values: [ampere-cdc, ampere-cdc-connect]
+  podMetricsEndpoints:
+    - port: tcp-prometheus
+      interval: 30s
