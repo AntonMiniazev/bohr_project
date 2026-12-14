@@ -269,6 +269,7 @@ resource "libvirt_domain" "control_plane" {
   memory    = var.fleet.control_plane.memory
   unit      = "MiB"
   vcpu      = var.fleet.control_plane.vcpu
+  cpu       = var.fleet.control_plane.cpu_mode == null ? null : { mode = var.fleet.control_plane.cpu_mode }
   type      = "kvm"
   running   = true
   autostart = true
