@@ -10,6 +10,12 @@ spec:
     - {{ .Values.hosts.minioS3 | quote }}
     - {{ .Values.hosts.grafana | quote }}
     - {{ .Values.hosts.lakekeeper | quote }}
+{{- with .Values.hosts.debezium }}
+    - {{ . | quote }}
+{{- end }}
+{{- with .Values.hosts.kafbat }}
+    - {{ . | quote }}
+{{- end }}
   parentRefs:
     - name: {{ .Values.gateway.name }}
       namespace: {{ .Values.gateway.namespace }}

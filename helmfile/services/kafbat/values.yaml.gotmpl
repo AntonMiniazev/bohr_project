@@ -1,0 +1,6 @@
+node: {{ .Environment.Values.cdc.kafbat.node | quote }}
+host: {{ .Environment.Values.cdc.kafbat.host | quote }}
+gateway:
+  name: {{ .Environment.Values.gateway.name | quote }}
+  namespace: {{ .Environment.Values.gateway.namespace | quote }}
+secretStore: {{ .Environment.Values.externalSecrets.storeName | default "azure-kv" | quote }}

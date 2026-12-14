@@ -1,0 +1,68 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kafbat
+spec:
+  hostnames: [{{ required "Kafbat host is required" .Values.host | quote }}]
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: kafbat
+          port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafbat-kafka
+spec:
+  podSelector:
+    matchLabels:
+      strimzi.io/cluster: ampere-cdc
+      strimzi.io/broker-role: "true"
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kafbat
+      ports:
+        - protocol: TCP
+          port: 9093
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kafbat-connect-read
+spec:
+  endpointSelector:
+    matchLabels:
+      strimzi.io/name: ampere-cdc-connect-connect
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: kafbat
+      toPorts:
+        - ports:
+            - port: "8083"
+              protocol: TCP
+          rules:
+            http:
+              - method: GET
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kafbat-ingress
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: kafbat
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

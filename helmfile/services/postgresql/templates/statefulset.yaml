@@ -122,6 +122,18 @@ spec:
         - name: postgresql
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- $replication := .Values.logicalReplication | default dict }}
+          {{- if or $replication.enabled $replication.maxSlotWalKeepSize }}
+          args:
+            {{- if $replication.enabled }}
+            - -c
+            - wal_level=logical
+            {{- end }}
+            {{- with $replication.maxSlotWalKeepSize }}
+            - -c
+            - {{ printf "max_slot_wal_keep_size=%s" . | quote }}
+            {{- end }}
+          {{- end }}
           ports:
             - name: postgresql
               containerPort: 5432

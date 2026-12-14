@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kafbat
+description: Read-only Kafka and Connect browser for the Ampere CDC pilot
+version: 0.1.0
+appVersion: "1.5.0"

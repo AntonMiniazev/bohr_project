@@ -1,0 +1,38 @@
+{{- with .Values.table }}
+{{- if not (regexMatch "^[a-z_][a-z0-9_]*$" .) }}
+{{- fail "CDC table must be an unqualified lowercase PostgreSQL identifier" }}
+{{- end }}
+{{- $sourceTable := printf "%s\\.%s" (regexQuoteMeta $.Values.postgresqlSchema) . }}
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaConnector
+metadata:
+  name: ampere-postgresql
+  labels:
+    strimzi.io/cluster: ampere-cdc-connect
+spec:
+  class: io.debezium.connector.postgresql.PostgresConnector
+  tasksMax: 1
+  config:
+    database.hostname: {{ required "CDC PostgreSQL host is required" $.Values.postgresqlHost | quote }}
+    database.port: {{ $.Values.postgresqlPort }}
+    database.dbname: {{ required "CDC PostgreSQL database is required" $.Values.postgresqlDatabase | quote }}
+    database.user: {{ printf "${secrets:%s/ampere-cdc-postgresql:username}" $.Release.Namespace | quote }}
+    database.password: {{ printf "${secrets:%s/ampere-cdc-postgresql:password}" $.Release.Namespace | quote }}
+    plugin.name: pgoutput
+    publication.name: ampere_cdc
+    publication.autocreate.mode: disabled
+    slot.name: ampere_cdc
+    slot.drop.on.stop: false
+    table.include.list: {{ printf "%s,ampere_cdc\\.heartbeat" $sourceTable | quote }}
+    topic.prefix: ampere_cdc
+    snapshot.mode: initial
+    snapshot.include.collection.list: {{ $sourceTable | quote }}
+    heartbeat.interval.ms: 60000
+    heartbeat.action.query: UPDATE ampere_cdc.heartbeat SET refreshed_at = clock_timestamp() WHERE id = 1
+    topic.creation.default.replication.factor: 1
+    topic.creation.default.partitions: 1
+    topic.creation.default.cleanup.policy: delete
+    topic.creation.default.retention.ms: 259200000
+    topic.creation.default.retention.bytes: 3221225472
+    topic.creation.default.segment.bytes: 134217728
+{{- end }}

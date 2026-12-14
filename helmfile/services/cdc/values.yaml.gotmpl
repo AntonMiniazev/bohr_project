@@ -1,0 +1,14 @@
+node: {{ .Environment.Values.cdc.node | quote }}
+table: {{ .Environment.Values.cdc.table | default "" | quote }}
+connectHost: {{ .Environment.Values.cdc.connectHost | default "" | quote }}
+gateway:
+  name: {{ .Environment.Values.gateway.name | quote }}
+  namespace: {{ .Environment.Values.gateway.namespace | quote }}
+kafkaLan:
+  {{- toYaml (.Environment.Values.cdc.kafkaLan | default dict) | nindent 2 }}
+storageClass: {{ .Environment.Values.global.storageClass | quote }}
+postgresqlHost: {{ printf "%s.%s.svc" .Environment.Values.postgresql.host .Environment.Values.global.namespace | quote }}
+postgresqlPort: {{ .Environment.Values.postgresql.port }}
+postgresqlDatabase: {{ .Environment.Values.postgresql.operationalDatabase | quote }}
+postgresqlSchema: {{ .Environment.Values.cdc.schema | default .Environment.Values.postgresql.sourceSchema | quote }}
+secretStore: {{ .Environment.Values.externalSecrets.storeName | default "azure-kv" | quote }}

@@ -1,0 +1,40 @@
+{{- with .Values.connectHost }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ampere-cdc-connect
+spec:
+  hostnames: [{{ . | quote }}]
+  parentRefs:
+    - name: {{ $.Values.gateway.name }}
+      namespace: {{ $.Values.gateway.namespace }}
+      sectionName: https
+  rules:
+    - matches:
+        - method: GET
+          path:
+            type: Exact
+            value: /connectors
+        - method: GET
+          path:
+            type: Exact
+            value: /connectors/ampere-postgresql/status
+      backendRefs:
+        - name: ampere-cdc-connect-connect-api
+          port: 8083
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ampere-cdc-connect-ingress
+spec:
+  endpointSelector:
+    matchLabels:
+      strimzi.io/name: ampere-cdc-connect-connect
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - port: "8083"
+              protocol: TCP
+{{- end }}

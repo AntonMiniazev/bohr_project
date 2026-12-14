@@ -13,6 +13,19 @@ nodes:
 monitoring:
   namespace: monitoring
   node: MONITORING_NODE
+cdc:
+  enabled: false
+  node: CDC_NODE
+  schema: ""
+  table: ""
+  configurePostgresql: false
+  maxSlotWalKeepSize: ""
+  connectHost: ""
+  kafbat:
+    enabled: false
+    node: KAFBAT_NODE
+    host: ""
+  kafkaLan: {}
 infra:
   node: INFRA_NODE
 spark:

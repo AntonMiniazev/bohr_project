@@ -1,5 +1,9 @@
 fullnameOverride: {{ .Environment.Values.postgresql.host }}
 
+logicalReplication:
+  enabled: {{ (.Environment.Values.cdc | default dict).configurePostgresql | default false }}
+  maxSlotWalKeepSize: {{ (.Environment.Values.cdc | default dict).maxSlotWalKeepSize | default "" | quote }}
+
 image:
   repository: {{ .Environment.Values.postgresql.image.repository }}
   tag: {{ .Environment.Values.postgresql.image.tag | quote }}
