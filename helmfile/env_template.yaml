@@ -14,6 +14,7 @@ monitoring:
   namespace: monitoring
   node: MONITORING_NODE
 cdc:
+  postgres18Cutover: false
   enabled: false
   node: CDC_NODE
   captureEnabled: false
@@ -137,6 +138,7 @@ minio:
   repo: ghcr.io/antonminiazev/bohr-minio
 
 postgresql:
+  restoredClaim: ""
   host: postgres-service
   port: 5432
   service:

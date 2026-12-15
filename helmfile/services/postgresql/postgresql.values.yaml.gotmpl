@@ -18,6 +18,7 @@ service:
 persistence:
   enabled: true
   size: 10Gi
+  restoredClaim: {{ .Environment.Values.postgresql.restoredClaim | default "" | quote }}
   storageClassName: {{ .Environment.Values.global.storageClass }}
 
 nodeSelector:

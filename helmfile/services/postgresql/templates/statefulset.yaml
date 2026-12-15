@@ -1,3 +1,14 @@
+{{- $claim := .Values.persistence.restoredClaim | default "" -}}
+{{- $pg18 := regexMatch "^18([.@-]|$)" (toString .Values.image.tag) -}}
+{{- if and $pg18 (or (not $claim) (not (regexMatch "^18[.][0-9]+-trixie@sha256:[a-f0-9]{64}$" .Values.image.tag))) -}}
+{{- fail "PostgreSQL 18 requires a pinned digest and a separate restoredClaim" -}}
+{{- end -}}
+{{- if and $claim (not $pg18) -}}
+{{- fail "restoredClaim requires the PostgreSQL 18 image" -}}
+{{- end -}}
+{{- $volume := ternary "restored" "data" $pg18 -}}
+{{- $mount := ternary "/var/lib/postgresql" "/var/lib/postgresql/data" $pg18 -}}
+{{- $pgdata := ternary "/var/lib/postgresql/18/docker" "/var/lib/postgresql/data" $pg18 -}}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -36,8 +47,28 @@ spec:
 {{- end }}
 
 {{- $volumePermissions := and .Values.volumePermissions .Values.volumePermissions.enabled }}
-{{- if or $volumePermissions .Values.tls.enabled }}
+{{- if or $pg18 $volumePermissions .Values.tls.enabled }}
       initContainers:
+{{- if $pg18 }}
+        # Never let the entrypoint bootstrap an empty database after a cutover.
+        - name: verify-restored-cluster
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [sh, -ec]
+          args:
+            - |
+              test "$(cat {{ $pgdata }}/PG_VERSION)" = 18
+              test -s {{ $pgdata }}/global/pg_control
+              test -f {{ $pgdata }}/.bohr-restore-verified
+          securityContext:
+            runAsUser: 999
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: restored
+              mountPath: {{ $mount }}
+              readOnly: true
+{{- end }}
 {{- if $volumePermissions }}
         - name: volume-permissions
           image: "{{ .Values.volumePermissions.image.repository }}:{{ .Values.volumePermissions.image.tag }}"
@@ -45,12 +76,12 @@ spec:
           command:
             - sh
             - -c
-            - chown -R 999:999 /var/lib/postgresql/data || true
+            - chown -R 999:999 {{ $pgdata }} || true
           securityContext:
             runAsUser: 0
           volumeMounts:
-            - name: data
-              mountPath: /var/lib/postgresql/data
+            - name: {{ $volume }}
+              mountPath: {{ $mount }}
 {{- end }}
 {{- if .Values.tls.enabled }}
         - name: configure-tls
@@ -61,7 +92,7 @@ spec:
             - -c
             - |
               set -eu
-              DATA_DIR="${PGDATA:-/var/lib/postgresql/data}"
+              DATA_DIR="{{ $pgdata }}"
               if [ ! -f /tls/tls.crt ] || [ ! -f /tls/tls.key ]; then
                 exit 0
               fi
@@ -110,8 +141,8 @@ spec:
           securityContext:
             runAsUser: 0
           volumeMounts:
-            - name: data
-              mountPath: /var/lib/postgresql/data
+            - name: {{ $volume }}
+              mountPath: {{ $mount }}
             - name: tls
               mountPath: /tls
               readOnly: true
@@ -137,6 +168,11 @@ spec:
           ports:
             - name: postgresql
               containerPort: 5432
+{{- if $pg18 }}
+          env:
+            - name: PGDATA
+              value: {{ $pgdata }}
+{{- end }}
           envFrom:
             - secretRef:
                 name: {{ include "postgresql.name" . }}-env
@@ -167,8 +203,8 @@ spec:
 {{- end }}
 
           volumeMounts:
-            - name: data
-              mountPath: /var/lib/postgresql/data
+            - name: {{ $volume }}
+              mountPath: {{ $mount }}
 {{- if or .Values.initdbScripts .Values.tls.enabled }}
             - name: initdb
               mountPath: /docker-entrypoint-initdb.d
@@ -179,8 +215,13 @@ spec:
               readOnly: true
 {{- end }}
 
-{{- if or .Values.initdbScripts .Values.tls.enabled }}
+{{- if or $pg18 .Values.initdbScripts .Values.tls.enabled }}
       volumes:
+{{- if $pg18 }}
+        - name: restored
+          persistentVolumeClaim:
+            claimName: {{ $claim | quote }}
+{{- end }}
 {{- end }}
 {{- if or .Values.initdbScripts .Values.tls.enabled }}
         - name: initdb

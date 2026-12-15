@@ -36,7 +36,7 @@ spec:
           annotations:
             summary: Less than 20% WAL headroom remains. Defer new loads and check Connect
         - alert: AmpereCdcConnectorFailed
-          expr: absent(kafka_connect_task_status{namespace="ampere",connector="ampere-source-cdc",status="running"} == 1)
+          expr: absent(kafka_connect_task_status{namespace="ampere",connector="{{ ternary "ampere-source-cdc-pg18" "ampere-source-cdc" (.Values.postgres18Cutover | default false) }}",status="running"} == 1)
           for: 3m
           labels: {severity: critical}
           annotations:

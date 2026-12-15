@@ -18,7 +18,7 @@ spec:
         - method: GET
           path:
             type: Exact
-            value: /connectors/ampere-source-cdc/status
+            value: /connectors/{{ ternary "ampere-source-cdc-pg18" "ampere-source-cdc" ($.Values.postgres18Cutover | default false) }}/status
       backendRefs:
         - name: ampere-cdc-connect-connect-api
           port: 8083
