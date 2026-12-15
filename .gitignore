@@ -3,17 +3,7 @@
 # =========================
 .DS_Store
 Thumbs.db
-.vscode/
-.idea/
 ops/
-
-# =========================
-# Python
-# =========================
-.venv/
-__pycache__/
-*.py[cod]
-.python-version
 
 # =========================
 # Terraform
@@ -23,16 +13,3 @@ terraform.tfstate
 terraform.tfstate.*
 crash.log
 crash.*.log
-
-# =========================
-# Secrets / local env
-# =========================
-.local/
-env_files/
-*.yaml.dec
-*.dec.yaml
-secret_enc/
-.secret_enc/
-AGENTS.md
-terraform_old.tfvars
-.devcontainer/
