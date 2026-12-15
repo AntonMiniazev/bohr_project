@@ -17,6 +17,10 @@ metadata:
   name: ampere-cdc-monitor
 data:
   queries.yaml: |
+    ampere_postgresql:
+      query: SELECT cdc_metrics.wal_bytes() AS wal_bytes
+      metrics:
+        - wal_bytes: {usage: GAUGE, description: Total database cluster WAL files in bytes}
     ampere_cdc:
       query: |
         SELECT coalesce(active, false)::int AS active,
@@ -46,6 +50,8 @@ spec:
   template:
     metadata:
       labels: {app: ampere-cdc-monitor}
+      annotations:
+        checksum/queries: {{ .Files.Get "sql/monitor-storage.sql" | sha256sum }}
     spec:
       automountServiceAccountToken: false
       nodeSelector:
