@@ -2,7 +2,7 @@
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaConnector
 metadata:
-  name: ampere-source-cdc
+  name: {{ ternary "ampere-source-cdc-pg18" "ampere-source-cdc" (.Values.postgres18Cutover | default false) }}
   labels:
     strimzi.io/cluster: ampere-cdc-connect
 spec:
@@ -21,7 +21,8 @@ spec:
     slot.drop.on.stop: false
     table.include.list: 'ampere_source\.orders,ampere_source\.order_product,ampere_source\.order_status_history,ampere_source\.payments,ampere_source\.delivery_tracking'
     topic.prefix: ampere_source_cdc
-    snapshot.mode: initial
+    # New Connect offset namespace. Enable only after draining PG16 and verifying the restored baseline.
+    snapshot.mode: {{ ternary "no_data" "initial" (.Values.postgres18Cutover | default false) }}
     provide.transaction.metadata: true
     # Transactional logical messages advance the slot even on quiet days.
     message.prefix.include.list: ampere_source_cdc

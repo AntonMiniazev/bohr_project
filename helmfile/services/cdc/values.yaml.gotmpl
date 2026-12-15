@@ -11,3 +11,4 @@ postgresqlHost: {{ printf "%s.%s.svc" .Environment.Values.postgresql.host .Envir
 postgresqlPort: {{ .Environment.Values.postgresql.port }}
 postgresqlDatabase: {{ .Environment.Values.postgresql.operationalDatabase | quote }}
 secretStore: {{ .Environment.Values.externalSecrets.storeName | default "azure-kv" | quote }}
+postgres18Cutover: {{ .Environment.Values.cdc.postgres18Cutover | default false }}
