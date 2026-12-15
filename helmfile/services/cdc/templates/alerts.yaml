@@ -1,0 +1,49 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ampere-source-cdc
+  labels: {release: kube-prometheus-stack}
+spec:
+  groups:
+    - name: ampere-source-cdc
+      rules:
+        - alert: AmpereCdcMonitorUnavailable
+          expr: absent(pg_up{namespace="ampere",pod=~"ampere-cdc-monitor-.*"} == 1) or pg_exporter_last_scrape_error{namespace="ampere",pod=~"ampere-cdc-monitor-.*"} == 1
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: PostgreSQL slot monitoring is unavailable
+        - alert: AmpereCdcSlotInactive
+          expr: absent(ampere_cdc_active{namespace="ampere"} == 1)
+          for: 3m
+          labels: {severity: critical}
+          annotations:
+            summary: ampere_source_cdc slot is missing or inactive
+        - alert: AmpereCdcSlotLost
+          expr: ampere_cdc_lost{namespace="ampere"} == 1
+          labels: {severity: critical}
+          annotations:
+            summary: Required WAL is gone. Preserve offsets and investigate before recovery
+        - alert: AmpereCdcWalRetentionHigh
+          expr: ampere_cdc_safe_bytes{namespace="ampere"} / ampere_cdc_cap_bytes < 0.5
+          for: 1m
+          labels: {severity: warning}
+          annotations:
+            summary: Less than half of the WAL retention budget remains
+        - alert: AmpereCdcWalRetentionCritical
+          expr: ampere_cdc_safe_bytes{namespace="ampere"} / ampere_cdc_cap_bytes < 0.2
+          labels: {severity: critical}
+          annotations:
+            summary: Less than 20% WAL headroom remains. Defer new loads and check Connect
+        - alert: AmpereCdcConnectorFailed
+          expr: absent(kafka_connect_task_status{namespace="ampere",connector="ampere-source-cdc",status="running"} == 1)
+          for: 3m
+          labels: {severity: critical}
+          annotations:
+            summary: Debezium task is missing or has stopped running
+        - alert: AmpereCdcLagHigh
+          expr: ampere_cdc_lag_bytes{namespace="ampere"} > 268435456
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: Debezium has more than 256 MiB of unconfirmed WAL

@@ -1,12 +1,8 @@
-{{- with .Values.table }}
-{{- if not (regexMatch "^[a-z_][a-z0-9_]*$" .) }}
-{{- fail "CDC table must be an unqualified lowercase PostgreSQL identifier" }}
-{{- end }}
-{{- $sourceTable := printf "%s\\.%s" (regexQuoteMeta $.Values.postgresqlSchema) . }}
+{{- if .Values.captureEnabled }}
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaConnector
 metadata:
-  name: ampere-postgresql
+  name: ampere-source-cdc
   labels:
     strimzi.io/cluster: ampere-cdc-connect
 spec:
@@ -19,20 +15,23 @@ spec:
     database.user: {{ printf "${secrets:%s/ampere-cdc-postgresql:username}" $.Release.Namespace | quote }}
     database.password: {{ printf "${secrets:%s/ampere-cdc-postgresql:password}" $.Release.Namespace | quote }}
     plugin.name: pgoutput
-    publication.name: ampere_cdc
+    publication.name: ampere_source_cdc
     publication.autocreate.mode: disabled
-    slot.name: ampere_cdc
+    slot.name: ampere_source_cdc
     slot.drop.on.stop: false
-    table.include.list: {{ printf "%s,ampere_cdc\\.heartbeat" $sourceTable | quote }}
-    topic.prefix: ampere_cdc
+    table.include.list: 'ampere_source\.orders,ampere_source\.order_product,ampere_source\.order_status_history,ampere_source\.payments,ampere_source\.delivery_tracking'
+    topic.prefix: ampere_source_cdc
     snapshot.mode: initial
-    snapshot.include.collection.list: {{ $sourceTable | quote }}
+    provide.transaction.metadata: true
+    # Transactional logical messages advance the slot even on quiet days.
+    message.prefix.include.list: ampere_source_cdc
     heartbeat.interval.ms: 60000
-    heartbeat.action.query: UPDATE ampere_cdc.heartbeat SET refreshed_at = clock_timestamp() WHERE id = 1
+    heartbeat.action.query: SELECT pg_logical_emit_message(true, 'ampere_source_cdc', 'heartbeat')
     topic.creation.default.replication.factor: 1
     topic.creation.default.partitions: 1
     topic.creation.default.cleanup.policy: delete
-    topic.creation.default.retention.ms: 259200000
-    topic.creation.default.retention.bytes: 3221225472
-    topic.creation.default.segment.bytes: 134217728
+    topic.creation.default.retention.ms: 604800000
+    topic.creation.default.retention.bytes: 1073741824
+    topic.creation.default.segment.bytes: 67108864
+    topic.creation.default.segment.ms: 21600000
 {{- end }}

@@ -34,7 +34,31 @@ kind: Kafka
 metadata:
   name: ampere-cdc
 spec:
+  entityOperator:
+    userOperator:
+      resources:
+        requests: {cpu: 50m, memory: 256Mi}
+        limits: {memory: 512Mi}
+      jvmOptions:
+        -Xms: 128m
+        -Xmx: 256m
+    template:
+      userOperatorContainer:
+        env:
+          - name: STRIMZI_IGNORED_USERS_PATTERN
+            value: "^ANONYMOUS$"
+      pod:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [{{ .Values.node | quote }}]
   kafka:
+    authorization:
+      type: simple
     version: 4.2.0
     listeners:
       - name: tls
@@ -45,6 +69,18 @@ spec:
           - podSelector:
               matchLabels:
                 strimzi.io/name: ampere-cdc-connect-connect
+      - name: clients
+        port: 9094
+        type: internal
+        tls: true
+        authentication: {type: tls}
+        networkPolicyPeers:
+          - podSelector:
+              matchLabels:
+                strimzi.io/name: ampere-cdc-connect-connect
+          - podSelector:
+              matchLabels:
+                ampere.io/cdc-reader: spark
       - name: windows
         port: 19093
         type: internal

@@ -1,0 +1,106 @@
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: ampere-cdc-monitor
+spec:
+  secretStoreRef:
+    name: {{ .Values.secretStore }}
+    kind: SecretStore
+  data:
+    - secretKey: password
+      remoteRef:
+        key: ampere-cdc-monitor-password
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ampere-cdc-monitor
+data:
+  queries.yaml: |
+    ampere_cdc:
+      query: |
+        SELECT coalesce(active, false)::int AS active,
+               (wal_status = 'lost')::int AS lost,
+               pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)::float8 AS retained_bytes,
+               pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::float8 AS lag_bytes,
+               safe_wal_size::float8 AS safe_bytes,
+               pg_size_bytes(current_setting('max_slot_wal_keep_size'))::float8 AS cap_bytes
+        FROM pg_replication_slots
+        WHERE slot_name = 'ampere_source_cdc' AND database = current_database()
+      metrics:
+        - active: {usage: GAUGE, description: Slot has a streaming client}
+        - lost: {usage: GAUGE, description: Slot lost required WAL}
+        - retained_bytes: {usage: GAUGE, description: WAL retained since restart LSN}
+        - lag_bytes: {usage: GAUGE, description: WAL since confirmed flush}
+        - safe_bytes: {usage: GAUGE, description: Remaining WAL headroom}
+        - cap_bytes: {usage: GAUGE, description: Configured WAL cap}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ampere-cdc-monitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ampere-cdc-monitor}
+  template:
+    metadata:
+      labels: {app: ampere-cdc-monitor}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: {{ .Values.node }}
+      containers:
+        - name: exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+          args: [--no-collector.wal, --disable-default-metrics, --disable-settings-metrics, --extend.query-path=/queries/queries.yaml]
+          env:
+            - name: DATA_SOURCE_URI
+              value: "{{ .Values.postgresqlHost }}:{{ .Values.postgresqlPort }}/{{ .Values.postgresqlDatabase }}?sslmode=disable"
+            - name: DATA_SOURCE_USER
+              value: ampere_cdc_monitor
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef: {name: ampere-cdc-monitor, key: password}
+          ports:
+            - {name: metrics, containerPort: 9187}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 96Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65534
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: queries, mountPath: /queries, readOnly: true}
+      volumes:
+        - name: queries
+          configMap: {name: ampere-cdc-monitor}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ampere-cdc-monitor
+spec:
+  podSelector:
+    matchLabels: {app: ampere-cdc-monitor}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: prometheus}
+      ports: [{port: 9187}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: ampere-cdc-monitor
+  labels: {release: kube-prometheus-stack}
+spec:
+  selector:
+    matchLabels: {app: ampere-cdc-monitor}
+  podMetricsEndpoints:
+    - {port: metrics, interval: 30s}

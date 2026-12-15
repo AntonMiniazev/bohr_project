@@ -16,8 +16,7 @@ monitoring:
 cdc:
   enabled: false
   node: CDC_NODE
-  schema: ""
-  table: ""
+  captureEnabled: false
   configurePostgresql: false
   maxSlotWalKeepSize: ""
   connectHost: ""

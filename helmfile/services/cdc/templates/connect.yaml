@@ -8,7 +8,13 @@ spec:
   version: 4.2.0
   image: ghcr.io/antonminiazev/ampere-debezium-connect:v0.1.0
   replicas: 1
-  bootstrapServers: ampere-cdc-kafka-bootstrap:9093
+  bootstrapServers: ampere-cdc-kafka-bootstrap:9094
+  authentication:
+    type: tls
+    certificateAndKey:
+      secretName: ampere-source-writer
+      certificate: user.crt
+      key: user.key
   groupId: ampere-cdc-connect
   configStorageTopic: ampere-cdc-connect-config
   offsetStorageTopic: ampere-cdc-connect-offsets
@@ -27,12 +33,15 @@ spec:
     key.converter.schemas.enable: false
     value.converter: org.apache.kafka.connect.json.JsonConverter
     value.converter.schemas.enable: false
+  jvmOptions:
+    -Xms: 512m
+    -Xmx: 1024m
   resources:
     requests:
       cpu: 250m
-      memory: 1Gi
-    limits:
       memory: 1536Mi
+    limits:
+      memory: 2Gi
   template:
     pod:
       imagePullSecrets:

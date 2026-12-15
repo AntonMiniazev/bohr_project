@@ -1,4 +1,4 @@
 apiVersion: v2
 name: ampere-cdc
-description: PostgreSQL CDC pilot using Strimzi and Debezium
+description: PostgreSQL business CDC using Strimzi and Debezium
 version: 0.1.0
