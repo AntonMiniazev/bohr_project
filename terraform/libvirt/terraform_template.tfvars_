@@ -82,21 +82,24 @@ fleet = {
     disk_gb  = 40
     ip       = "192.168.11.100"
     mac      = "02:16:3A:9B:01:10"
+    cpu_mode = "host-passthrough"
   }
   worker_nodes = {
     "WORKER_NODE_1" = {
-      memory  = 4096
-      vcpu    = 2
-      disk_gb = 40
-      ip      = "192.168.11.101"
-      mac     = "02:1C:55:F3:22:47"
+      memory   = 4096
+      vcpu     = 2
+      disk_gb  = 40
+      ip       = "192.168.11.101"
+      mac      = "02:1C:55:F3:22:47"
+      cpu_mode = "host-passthrough"
     }
     "WORKER_NODE_2" = {
-      memory  = 4096
-      vcpu    = 2
-      disk_gb = 100
-      ip      = "192.168.11.102"
-      mac     = "02:28:A7:6C:33:8D"
+      memory   = 4096
+      vcpu     = 2
+      disk_gb  = 100
+      ip       = "192.168.11.102"
+      mac      = "02:28:A7:6C:33:8D"
+      cpu_mode = "host-passthrough"
     }
     "WORKER_NODE_3" = {
       memory   = 10240
@@ -107,11 +110,12 @@ fleet = {
       cpu_mode = "host-passthrough"
     }
     "WORKER_NODE_4" = {
-      memory  = 12292
-      vcpu    = 6
-      disk_gb = 50
-      ip      = "192.168.11.104"
-      mac     = "02:94:BE:B7:6B:07"
+      memory   = 12292
+      vcpu     = 6
+      disk_gb  = 50
+      ip       = "192.168.11.104"
+      mac      = "02:94:BE:B7:6B:07"
+      cpu_mode = "host-passthrough"
     }
   }
 }
