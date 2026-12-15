@@ -1,0 +1,164 @@
+{{- $history := .Values.history | default dict }}
+{{- if $history.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgresql-history-buffer
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  storageClassName: {{ .Values.persistence.storageClassName }}
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: postgresql-history
+spec:
+  secretStoreRef: {name: azure-kv, kind: SecretStore}
+  data:
+    - secretKey: PGPASSWORD
+      remoteRef: {key: ampere-query-history-importer-password}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgresql-history
+data:
+  importer.py: |
+{{ .Files.Get "diagnostics/importer.py" | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgresql-history
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: postgresql-history}
+  template:
+    metadata:
+      labels: {app: postgresql-history}
+      annotations:
+        checksum/importer: {{ .Files.Get "diagnostics/importer.py" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+{{ toYaml .Values.nodeSelector | indent 8 }}
+      initContainers:
+        - name: prepare-buffer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: [sh, -ec, "chown 999:0 /buffer && chmod 2770 /buffer"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL], add: [CHOWN, FOWNER, FSETID]}
+          volumeMounts:
+            - {name: buffer, mountPath: /buffer}
+      containers:
+        - name: importer
+          # Reuse the platform's Python 3.12 image with psycopg 3.3.5.
+          image: apache/airflow:3.3.2-python3.12@sha256:9df9c8be4096b9cc626bd7cb1f2b8c712eef66c59c615f8c7e6200871ca10bd1
+          command: [python, -B, /history/importer.py]
+          securityContext:
+            runAsUser: 50000
+            runAsGroup: 0
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: PGHOST, value: {{ .Values.service.name | quote }}}
+            - {name: PGDATABASE, value: ampere_db}
+            - {name: PGUSER, value: query_history_importer}
+            - {name: PGAPPNAME, value: bohr-history}
+          envFrom:
+            - secretRef: {name: postgresql-history}
+          ports: [{name: metrics, containerPort: 9188}]
+          readinessProbe:
+            httpGet: {path: /metrics, port: metrics}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 25m, memory: 48Mi}
+            limits: {cpu: 300m, memory: 192Mi}
+          volumeMounts:
+            - {name: buffer, mountPath: /var/log/postgresql}
+            - {name: code, mountPath: /history, readOnly: true}
+      volumes:
+        - name: buffer
+          persistentVolumeClaim: {claimName: postgresql-history-buffer}
+        - name: code
+          configMap: {name: postgresql-history}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgresql-history-cleanup
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 120
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: {app: postgresql-history-cleanup}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector: {kubernetes.io/hostname: ampere-k8s-node2}
+          containers:
+            - name: cleanup
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              command: [psql, -X, -v, ON_ERROR_STOP=1, -c, "SELECT monitoring.check_log_budget()", -c, "SELECT monitoring.expire_history()"]
+              env:
+                - {name: PGHOST, value: {{ .Values.service.name | quote }}}
+                - {name: PGUSER, value: query_history_importer}
+                - {name: PGDATABASE, value: ampere_db}
+                - {name: PGCONNECT_TIMEOUT, value: "10"}
+                - {name: PGOPTIONS, value: "-c statement_timeout=30000 -c lock_timeout=3000"}
+              envFrom:
+                - secretRef: {name: postgresql-history}
+              securityContext:
+                runAsUser: 999
+                runAsNonRoot: true
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 10m, memory: 12Mi}
+                limits: {cpu: 100m, memory: 48Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgresql-history
+spec:
+  podSelector:
+    matchLabels: {app: postgresql-history}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: prometheus}
+      ports: [{port: 9188}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: postgresql-history
+  labels: {release: kube-prometheus-stack}
+spec:
+  selector:
+    matchLabels: {app: postgresql-history}
+  podMetricsEndpoints:
+    - {port: metrics, interval: 15s}
+{{- end }}

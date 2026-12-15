@@ -1,3 +1,7 @@
+history:
+  enabled: {{ .Environment.Values.postgresql.historyEnabled | default false }}
+  collect: {{ .Environment.Values.postgresql.historyEnabled | default false }}
+
 fullnameOverride: {{ .Environment.Values.postgresql.host }}
 
 logicalReplication:
