@@ -138,6 +138,7 @@ minio:
   repo: ghcr.io/antonminiazev/bohr-minio
 
 postgresql:
+  historyEnabled: false
   restoredClaim: ""
   host: postgres-service
   port: 5432

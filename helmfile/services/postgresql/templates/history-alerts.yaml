@@ -1,0 +1,65 @@
+{{- if (.Values.history | default dict).enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: postgresql-history
+  labels: {release: kube-prometheus-stack}
+spec:
+  groups:
+    - name: postgresql-history
+      rules:
+        - alert: PostgreSQLHistoryImporterDown
+          expr: 'absent(bohr_history_last_success_seconds{namespace="ampere"}) or time() - bohr_history_last_success_seconds{namespace="ampere"} > 60'
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "Importer has no recent successful poll"
+        - alert: PostgreSQLHistoryBufferWarning
+          expr: 'bohr_history_buffer_bytes >= 3758096384'
+          for: 30s
+          labels: {severity: warning}
+          annotations:
+            summary: "PostgreSQL history buffer at 70% of 5 GiB"
+        - alert: PostgreSQLHistoryBufferCritical
+          expr: 'bohr_history_buffer_bytes >= 4563402752'
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "PostgreSQL history buffer at 85%. Check ingestion and reconnect clients after pausing capture"
+        - alert: PostgreSQLHistoryDiskReserve
+          expr: 'bohr_history_free_bytes < 16106127360'
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "Shared PostgreSQL node filesystem has under 15 GiB free"
+        - alert: PostgreSQLHistoryStorage
+          expr: 'bohr_history_table_and_index_bytes > 7516192768 or bohr_history_index_bytes > 3221225472'
+          for: 30s
+          labels: {severity: warning}
+          annotations:
+            summary: "History exceeds 7 GiB or its indexes exceed 3 GiB"
+        - alert: PostgreSQLHistoryBacklog
+          expr: '(bohr_history_oldest_pending_seconds > 0) and (time() - bohr_history_oldest_pending_seconds > 60)'
+          for: 30s
+          labels: {severity: warning}
+          annotations:
+            summary: "Oldest pending log record is over one minute old"
+        - alert: PostgreSQLHistoryErrors
+          expr: 'increase(bohr_history_failures_total[10m]) > 0 or increase(bohr_history_rejected_total[10m]) > 0 or time() - bohr_history_gap_detected_seconds < 3600'
+          for: 30s
+          labels: {severity: warning}
+          annotations:
+            summary: "History importer failure or possible gap. Check monitoring.history_status"
+        - alert: PostgreSQLHistoryCleanup
+          expr: 'time() - bohr_history_last_cleanup_seconds > 3600'
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "No successful history cleanup for over an hour"
+        - alert: PostgreSQLHistoryPaused
+          expr: 'bohr_history_paused == 1'
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "History budget guard has paused logging for new sessions"
+{{- end }}

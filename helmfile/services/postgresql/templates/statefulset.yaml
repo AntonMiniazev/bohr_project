@@ -9,6 +9,10 @@
 {{- $volume := ternary "restored" "data" $pg18 -}}
 {{- $mount := ternary "/var/lib/postgresql" "/var/lib/postgresql/data" $pg18 -}}
 {{- $pgdata := ternary "/var/lib/postgresql/18/docker" "/var/lib/postgresql/data" $pg18 -}}
+{{- $history := .Values.history | default dict -}}
+{{- if and $history.collect (not (and $history.enabled $pg18)) -}}
+{{- fail "History collection requires the importer and restored PostgreSQL 18" -}}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -154,7 +158,7 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- $replication := .Values.logicalReplication | default dict }}
-          {{- if or $replication.enabled $replication.maxSlotWalKeepSize }}
+          {{- if or $replication.enabled $replication.maxSlotWalKeepSize $history.collect }}
           args:
             {{- if $replication.enabled }}
             - -c
@@ -164,6 +168,14 @@ spec:
             - -c
             - {{ printf "max_slot_wal_keep_size=%s" . | quote }}
             {{- end }}
+          {{- end }}
+          {{- if $history.collect }}
+          {{- range $line := splitList "\n" (.Files.Get "diagnostics/diagnostics.conf" | replace "\r" "") }}
+          {{- if and ($line | trim) (not (hasPrefix "#" ($line | trim))) }}
+            - -c
+            - {{ $line | replace " = " "=" | replace "'" "" | quote }}
+          {{- end }}
+          {{- end }}
           {{- end }}
           ports:
             - name: postgresql
@@ -203,6 +215,9 @@ spec:
 {{- end }}
 
           volumeMounts:
+{{- if $history.collect }}
+            - {name: history-buffer, mountPath: /var/log/postgresql}
+{{- end }}
             - name: {{ $volume }}
               mountPath: {{ $mount }}
 {{- if or .Values.initdbScripts .Values.tls.enabled }}
@@ -217,6 +232,10 @@ spec:
 
 {{- if or $pg18 .Values.initdbScripts .Values.tls.enabled }}
       volumes:
+{{- if $history.collect }}
+        - name: history-buffer
+          persistentVolumeClaim: {claimName: postgresql-history-buffer}
+{{- end }}
 {{- if $pg18 }}
         - name: restored
           persistentVolumeClaim:

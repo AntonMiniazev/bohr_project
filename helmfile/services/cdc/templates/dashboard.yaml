@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ampere-cdc-storage-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  ampere-cdc-storage.json: |
+{{ .Files.Get "dashboards/ampere-cdc-storage.json" | indent 4 }}

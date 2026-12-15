@@ -9,6 +9,12 @@ data:
       - pattern: 'kafka.server<type=BrokerTopicMetrics, name=(MessagesInPerSec|BytesInPerSec|BytesOutPerSec)><>Count'
         name: kafka_broker_$1_total
         type: COUNTER
+      - pattern: 'kafka.log<type=Log, name=Size, topic=(.+), partition=([0-9]+)><>Value'
+        name: kafka_partition_log_bytes
+        type: GAUGE
+        labels:
+          topic: "$1"
+          partition: "$2"
   connect.yaml: |
     lowercaseOutputName: true
     rules:
