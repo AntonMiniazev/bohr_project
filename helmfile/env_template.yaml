@@ -15,6 +15,7 @@ monitoring:
   node: MONITORING_NODE
 cdc:
   postgres18Cutover: false
+  bootstrapResetEnabled: false
   enabled: false
   node: CDC_NODE
   captureEnabled: false

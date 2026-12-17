@@ -1,0 +1,145 @@
+{{- if .Values.bootstrapResetEnabled }}
+{{- if not (and .Values.captureEnabled .Values.postgres18Cutover) }}
+{{- fail "The bootstrap reset requires the PostgreSQL 18 business connector" }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ampere-bootstrap-cdc-reset
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ampere-bootstrap-cdc-reset
+rules:
+  - apiGroups: [kafka.strimzi.io]
+    resources: [kafkas]
+    resourceNames: [ampere-cdc]
+    verbs: [get]
+  - apiGroups: [kafka.strimzi.io]
+    resources: [kafkaconnectors]
+    resourceNames: [ampere-source-cdc-pg18]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ampere-bootstrap-cdc-reset
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ampere-bootstrap-cdc-reset
+subjects:
+  - kind: ServiceAccount
+    name: ampere-bootstrap-cdc-reset
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: ampere-bootstrap-cdc-admin-tls
+  labels: {strimzi.io/cluster: ampere-cdc}
+spec:
+  authentication: {type: tls}
+  authorization:
+    type: simple
+    acls:
+      {{- range list "ampere_source.orders" "ampere_source.order_product" "ampere_source.order_status_history" "ampere_source.payments" "ampere_source.delivery_tracking" "transaction" }}
+      - resource: {type: topic, name: ampere_source_cdc.{{ . }}}
+        operations: [Describe, Create, Delete]
+      {{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ampere-bootstrap-cdc-secret-reader
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ampere-bootstrap-cdc-secret-reader
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [ampere-bootstrap-cdc-admin-tls, ampere-cdc-cluster-ca-cert]
+    verbs: [get]
+  - apiGroups: [authorization.k8s.io]
+    resources: [selfsubjectrulesreviews]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ampere-bootstrap-cdc-secret-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ampere-bootstrap-cdc-secret-reader
+subjects:
+  - kind: ServiceAccount
+    name: ampere-bootstrap-cdc-secret-reader
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ampere-bootstrap-cdc-secret-token
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    resourceNames: [ampere-bootstrap-cdc-secret-reader]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ampere-bootstrap-cdc-secret-token
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ampere-bootstrap-cdc-secret-token
+subjects:
+  - kind: ServiceAccount
+    name: external-secrets
+    namespace: external-secrets
+---
+apiVersion: external-secrets.io/v1beta1
+kind: SecretStore
+metadata:
+  name: ampere-bootstrap-cdc-store
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: {{ .Release.Namespace }}
+      server:
+        url: https://kubernetes.default.svc
+        caProvider: {type: ConfigMap, name: kube-root-ca.crt, key: ca.crt}
+      auth:
+        serviceAccount: {name: ampere-bootstrap-cdc-secret-reader}
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: ampere-bootstrap-cdc-admin
+spec:
+  refreshInterval: 5m
+  secretStoreRef: {name: ampere-bootstrap-cdc-store, kind: SecretStore}
+  target:
+    template:
+      engineVersion: v2
+      mergePolicy: Merge
+      data:
+        client.json: |
+          {
+            "security.protocol": "SSL",
+            "ssl.ca.location": "/var/run/ampere-cdc-admin/ca.crt",
+            "ssl.certificate.location": "/var/run/ampere-cdc-admin/user.crt",
+            "ssl.key.location": "/var/run/ampere-cdc-admin/user.key"
+          }
+  data:
+    - secretKey: ca.crt
+      remoteRef: {key: ampere-cdc-cluster-ca-cert, property: ca.crt}
+    - secretKey: user.crt
+      remoteRef: {key: ampere-bootstrap-cdc-admin-tls, property: user.crt}
+    - secretKey: user.key
+      remoteRef: {key: ampere-bootstrap-cdc-admin-tls, property: user.key}
+{{- end }}

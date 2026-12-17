@@ -81,6 +81,11 @@ spec:
           - podSelector:
               matchLabels:
                 ampere.io/cdc-reader: spark
+          {{- if .Values.bootstrapResetEnabled }}
+          - podSelector:
+              matchLabels:
+                ampere.io/cdc-admin: bootstrap
+          {{- end }}
       - name: windows
         port: 19093
         type: internal

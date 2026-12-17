@@ -1,5 +1,6 @@
 node: {{ .Environment.Values.cdc.node | quote }}
 captureEnabled: {{ .Environment.Values.cdc.captureEnabled | default false }}
+bootstrapResetEnabled: {{ .Environment.Values.cdc.bootstrapResetEnabled | default false }}
 connectHost: {{ .Environment.Values.cdc.connectHost | default "" | quote }}
 gateway:
   name: {{ .Environment.Values.gateway.name | quote }}
