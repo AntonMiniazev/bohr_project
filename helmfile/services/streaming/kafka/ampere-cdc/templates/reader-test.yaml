@@ -1,0 +1,61 @@
+{{- if .Values.captureEnabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ampere-source-reader-test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels: {ampere.io/cdc-reader: spark}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: {{ .Values.node }}}
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: check
+          image: quay.io/strimzi/kafka:0.51.0-kafka-4.2.0
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          env:
+            - name: KAFKA_HEAP_OPTS
+              value: "-Xmx192m"
+          command: [/bin/bash, -ec]
+          args:
+            - |
+              umask 077
+              cat >/tmp/client.properties <<EOF
+              security.protocol=SSL
+              ssl.truststore.type=PEM
+              ssl.truststore.location=/trust/ca.crt
+              ssl.keystore.type=PKCS12
+              ssl.keystore.location=/client/user.p12
+              ssl.keystore.password=$(cat /client/user.password)
+              EOF
+              server=ampere-cdc-kafka-bootstrap:9094
+              topics=$(bin/kafka-topics.sh --bootstrap-server "$server" --command-config /tmp/client.properties --list)
+              echo "$topics"
+              for table in {{ join " " .Values.tables }}; do
+                grep -Fxq "ampere_source_cdc.ampere_source.$table" <<<"$topics"
+              done
+              if grep -Ev '^ampere_source_cdc\.(ampere_source\.({{ join "|" .Values.tables }})|transaction|message)$|^__debezium-heartbeat\.ampere_source_cdc$' <<<"$topics"; then
+                exit 1
+              fi
+              {{- if not .Values.avroEnabled }}
+              bin/kafka-console-consumer.sh --bootstrap-server "$server" --command-config /tmp/client.properties --topic ampere_source_cdc.ampere_source.orders --partition 0 --offset earliest --max-messages 1 --timeout-ms 15000 >/dev/null
+              {{- end }}
+          volumeMounts:
+            - {name: trust, mountPath: /trust, readOnly: true}
+            - {name: client, mountPath: /client, readOnly: true}
+      volumes:
+        - name: trust
+          secret: {secretName: ampere-cdc-cluster-ca-cert}
+        - name: client
+          secret: {secretName: ampere-source-spark}
+{{- end }}

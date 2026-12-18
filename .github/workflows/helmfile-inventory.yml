@@ -1,0 +1,25 @@
+name: Check Helmfile release map
+on:
+  pull_request:
+    paths: ["helmfile/**", ".github/workflows/helmfile-inventory.yml"]
+  push:
+    paths: ["helmfile/**", ".github/workflows/helmfile-inventory.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Helmfile
+        run: |
+          curl -fsSL https://github.com/helmfile/helmfile/releases/download/v1.2.2/helmfile_1.2.2_linux_amd64.tar.gz -o "$RUNNER_TEMP/helmfile.tar.gz"
+          echo "c0f7f1ec125849156acb89305186a5f27305771331be8e546b250a46da944525  $RUNNER_TEMP/helmfile.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/helmfile.tar.gz" -C "$RUNNER_TEMP" helmfile
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Regenerate graph and verify inventory
+        run: |
+          python3 helmfile/inventory.py
+          cat helmfile/RELEASES.md >> "$GITHUB_STEP_SUMMARY"
+          git diff --exit-code -- helmfile/RELEASES.md helmfile/services/observability/platform-deployments/inventory.json

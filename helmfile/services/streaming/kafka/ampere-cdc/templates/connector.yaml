@@ -1,0 +1,66 @@
+{{- if .Values.captureEnabled }}
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaConnector
+metadata:
+  name: {{ ternary "ampere-source-cdc-pg18" "ampere-source-cdc" (.Values.postgres18Cutover | default false) }}
+  labels:
+    strimzi.io/cluster: ampere-cdc-connect
+spec:
+  class: io.debezium.connector.postgresql.PostgresConnector
+  tasksMax: 1
+  state: {{ .Values.connectorState | default "running" }}
+  config:
+    database.hostname: {{ required "CDC PostgreSQL host is required" $.Values.postgresqlHost | quote }}
+    database.port: {{ $.Values.postgresqlPort }}
+    database.dbname: {{ required "CDC PostgreSQL database is required" $.Values.postgresqlDatabase | quote }}
+    database.user: {{ printf "${secrets:%s/ampere-cdc-postgresql:username}" $.Release.Namespace | quote }}
+    database.password: {{ printf "${secrets:%s/ampere-cdc-postgresql:password}" $.Release.Namespace | quote }}
+    plugin.name: pgoutput
+    publication.name: ampere_source_cdc
+    publication.autocreate.mode: disabled
+    slot.name: ampere_source_cdc
+    slot.drop.on.stop: false
+    {{- $tables := ternary .Values.tables (slice .Values.tables 0 5) .Values.avroEnabled }}
+    table.include.list: '{{ range $i, $table := $tables }}{{ if $i }},{{ end }}ampere_source\.{{ $table }}{{ end }}'
+    topic.prefix: ampere_source_cdc
+    {{- if .Values.avroEnabled }}
+    {{- if or .Values.bootstrapResetEnabled (not .Values.postgres18Cutover) }}
+    {{- fail "Avro requires PostgreSQL 18 and the five-table reset must be disabled" }}
+    {{- end }}
+    decimal.handling.mode: precise
+    time.precision.mode: adaptive
+    schema.name.adjustment.mode: avro
+    tombstones.on.delete: true
+    errors.tolerance: none
+    {{- range $side := list "key" "value" }}
+    {{ $side }}.converter: io.apicurio.registry.utils.converter.AvroConverter
+    {{ $side }}.converter.apicurio.registry.url: https://apicurio-registry.{{ $.Release.Namespace }}.svc:8443/apis/registry/v3
+    {{ $side }}.converter.apicurio.registry.tls.truststore.type: PEM
+    {{ $side }}.converter.apicurio.registry.tls.certificates: /mnt/registry-ca/ca.crt
+    {{ $side }}.converter.apicurio.registry.auth.username: writer
+    {{ $side }}.converter.apicurio.registry.auth.password: {{ printf "${secrets:%s/apicurio-writer:password}" $.Release.Namespace | quote }}
+    {{ $side }}.converter.apicurio.registry.auto-register: true
+    {{ $side }}.converter.apicurio.registry.artifact.group-id: ampere
+    {{ $side }}.converter.apicurio.registry.artifact-resolver-strategy: io.apicurio.registry.serde.strategy.TopicIdStrategy
+    {{ $side }}.converter.apicurio.registry.headers.enabled: false
+    {{ $side }}.converter.apicurio.registry.use-id: globalId
+    {{ $side }}.converter.apicurio.registry.id-handler: io.apicurio.registry.serde.Default4ByteIdHandler
+    {{- end }}
+    {{- else }}
+    decimal.handling.mode: "string"
+    {{- end }}
+    # New Connect offset namespace.
+    snapshot.mode: {{ ternary "no_data" "initial" (.Values.postgres18Cutover | default false) }}
+    provide.transaction.metadata: true
+    # Transactional logical messages advance the slot even on quiet days.
+    message.prefix.include.list: ampere_source_cdc
+    heartbeat.interval.ms: 60000
+    heartbeat.action.query: SELECT pg_logical_emit_message(true, 'ampere_source_cdc', 'heartbeat')
+    topic.creation.default.replication.factor: 1
+    topic.creation.default.partitions: 1
+    topic.creation.default.cleanup.policy: delete
+    topic.creation.default.retention.ms: 604800000
+    topic.creation.default.retention.bytes: 536870912
+    topic.creation.default.segment.bytes: 67108864
+    topic.creation.default.segment.ms: 21600000
+{{- end }}

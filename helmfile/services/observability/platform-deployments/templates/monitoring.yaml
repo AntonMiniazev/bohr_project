@@ -1,0 +1,36 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-deployments
+  labels: {release: kube-prometheus-stack}
+spec:
+  groups:
+    - name: platform-deployments
+      rules:
+        {{- range (.Files.Get "inventory.json" | fromJsonArray) }}
+        - record: bohr_helm_expected
+          expr: vector(1)
+          labels: {{ . | toJson }}
+        {{- end }}
+        - record: bohr_helm_latest_created
+          expr: |
+            topk by (namespace, label_name) (1,
+              kube_secret_created
+              * on (namespace, secret) group_left(label_name,label_status,label_version)
+                kube_secret_labels{label_owner="helm"}
+            ) * on (namespace,label_name) group_left(domain) bohr_helm_expected
+        - alert: BohrHelmReleaseUnhealthy
+          expr: bohr_helm_expected unless on(namespace,label_name) bohr_helm_latest_created{label_status="deployed"}
+          for: 15m
+          labels: {severity: warning}
+          annotations:
+            summary: 'Helm release {{ "{{ $labels.namespace }}/{{ $labels.label_name }}" }} missing or not deployed'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-deployments-dashboard
+  labels: {grafana_dashboard: "1"}
+data:
+  platform-deployments.json: |
+{{ .Files.Get "dashboard.json" | indent 4 }}

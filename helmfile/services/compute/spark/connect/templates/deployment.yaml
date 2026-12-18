@@ -1,0 +1,179 @@
+{{- if .Values.sparkConnect.enabled }}
+{{- $kafka := .Values.sparkConnect.kafkaEnabled }}
+{{- if and $kafka (or (ne .Values.sparkConnect.image.tag "4.1.1-python3") (not (hasPrefix "local[" .Values.sparkConnect.master))) }}
+{{- fail "Kafka jars and TLS mounts are configured for Spark 4.1.1 Scala 2.13 in local mode" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-connect
+  labels:
+    app: spark-connect
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-connect
+  template:
+    metadata:
+      labels:
+        app: spark-connect
+        {{- if $kafka }}
+        ampere.io/cdc-reader: spark
+        {{- end }}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: {{ .Values.sparkConnect.node }}
+      containers:
+        - name: spark-connect
+          image: "{{ .Values.sparkConnect.image.repository }}:{{ .Values.sparkConnect.image.tag }}"
+          imagePullPolicy: {{ .Values.sparkConnect.image.pullPolicy }}
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.sparkConnect.service.port }}
+          env:
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+            - name: LAKEKEEPER_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sparkConnect.lakekeeper.clientSecretName }}
+                  key: client-id
+            - name: LAKEKEEPER_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.sparkConnect.lakekeeper.clientSecretName }}
+                  key: client-secret
+          envFrom:
+            - secretRef:
+                name: {{ .Values.sparkConnect.minio.secretName }}
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              {{- if $kafka }}
+              kafka_jars=""
+              # Pin the dependencies missing from the Spark 4.1.1 base image.
+              mkdir -p /tmp/ampere-kafka-jars
+              while read -r artifact sha; do
+                jar="/tmp/ampere-kafka-jars/${artifact##*/}"
+                curl -fsSL --retry 3 --max-time 60 "https://repo.maven.apache.org/maven2/$artifact" -o "$jar"
+                printf '%s  %s\n' "$sha" "$jar" | sha256sum -c -
+                kafka_jars="${kafka_jars:+$kafka_jars,}local://$jar"
+              done <<'KAFKA_JARS'
+              org/apache/spark/spark-avro_2.13/4.1.1/spark-avro_2.13-4.1.1.jar 6a19d90bc3b6e88d8db0fa36a19273aa10fea2dbd7a62bb60e4cedd73051b32d
+              org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.1/spark-sql-kafka-0-10_2.13-4.1.1.jar 9c1ce986f548e6b1dcb0e2dfe2f253a0bc58f2232a32a0c9c6c674dd25a8570c
+              org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.1/spark-token-provider-kafka-0-10_2.13-4.1.1.jar e510adc37b03d01d0a190d0dab472b5538e05eaa77454f7e9477156d7a6820ae
+              org/apache/kafka/kafka-clients/3.9.1/kafka-clients-3.9.1.jar 7568b998572d256f0b7bc0afdc1b7a2588b8b08415c62ce314c864a6851ae9d9
+              org/apache/commons/commons-pool2/2.12.1/commons-pool2-2.12.1.jar 5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef
+              KAFKA_JARS
+              # Kafka's Java PEM keystore needs the PKCS#8 key and certificate in one file.
+              (umask 077; mkdir -p /dev/shm/ampere-kafka
+                cat /var/run/ampere-kafka/user.key /var/run/ampere-kafka/user.crt > /dev/shm/ampere-kafka/client.pem)
+              {{- end }}
+              mkdir -p /opt/spark/conf
+              cat > /opt/spark/conf/spark-defaults.conf <<EOF
+              spark.master                       {{ .Values.sparkConnect.master }}
+              spark.app.name                     spark-connect
+              spark.connect.grpc.binding.port    {{ .Values.sparkConnect.service.port }}
+              spark.connect.grpc.binding.address 0.0.0.0
+              spark.driver.memory                4g
+              spark.ui.enabled                   false
+              spark.sql.extensions               org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+              {{- range .Values.sparkConnect.lakekeeper.catalogs }}
+              spark.sql.catalog.{{ .name }}           org.apache.iceberg.spark.SparkCatalog
+              spark.sql.catalog.{{ .name }}.type      rest
+              spark.sql.catalog.{{ .name }}.uri       {{ $.Values.sparkConnect.lakekeeper.uri }}
+              spark.sql.catalog.{{ .name }}.warehouse {{ .warehouse }}
+              spark.sql.catalog.{{ .name }}.rest.auth.type oauth2
+              spark.sql.catalog.{{ .name }}.credential ${LAKEKEEPER_CLIENT_ID}:${LAKEKEEPER_CLIENT_SECRET}
+              spark.sql.catalog.{{ .name }}.oauth2-server-uri {{ $.Values.sparkConnect.lakekeeper.oauthUri }}
+              spark.sql.catalog.{{ .name }}.scope     {{ $.Values.sparkConnect.lakekeeper.scope }}
+              spark.sql.catalog.{{ .name }}.token-exchange-enabled false
+              spark.sql.catalog.{{ .name }}.header.X-Iceberg-Access-Delegation client-managed
+              spark.sql.catalog.{{ .name }}.io-impl   org.apache.iceberg.hadoop.HadoopFileIO
+              {{- end }}
+              spark.hadoop.fs.s3a.endpoint       {{ .Values.sparkConnect.minio.endpoint }}
+              spark.hadoop.fs.s3a.path.style.access {{ .Values.sparkConnect.minio.pathStyle }}
+              spark.hadoop.fs.s3a.connection.ssl.enabled {{ .Values.sparkConnect.minio.ssl }}
+              spark.hadoop.fs.s3a.aws.credentials.provider org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider
+              spark.hadoop.fs.s3a.access.key     ${MINIO_ACCESS_KEY}
+              spark.hadoop.fs.s3a.secret.key     ${MINIO_SECRET_KEY}
+              spark.hadoop.fs.s3a.endpoint.region {{ .Values.sparkConnect.minio.region }}
+              spark.hadoop.fs.s3a.impl           org.apache.hadoop.fs.s3a.S3AFileSystem
+              spark.hadoop.fs.s3.endpoint        {{ .Values.sparkConnect.minio.endpoint }}
+              spark.hadoop.fs.s3.path.style.access {{ .Values.sparkConnect.minio.pathStyle }}
+              spark.hadoop.fs.s3.connection.ssl.enabled {{ .Values.sparkConnect.minio.ssl }}
+              spark.hadoop.fs.s3.aws.credentials.provider org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider
+              spark.hadoop.fs.s3.access.key      ${MINIO_ACCESS_KEY}
+              spark.hadoop.fs.s3.secret.key      ${MINIO_SECRET_KEY}
+              spark.hadoop.fs.s3.endpoint.region {{ .Values.sparkConnect.minio.region }}
+              spark.hadoop.fs.s3.impl            org.apache.hadoop.fs.s3a.S3AFileSystem
+              {{- range .Values.sparkConnect.minio.buckets }}
+              spark.hadoop.fs.s3a.bucket.{{ . }}.endpoint {{ $.Values.sparkConnect.minio.endpoint }}
+              spark.hadoop.fs.s3a.bucket.{{ . }}.path.style.access {{ $.Values.sparkConnect.minio.pathStyle }}
+              spark.hadoop.fs.s3a.bucket.{{ . }}.connection.ssl.enabled {{ $.Values.sparkConnect.minio.ssl }}
+              spark.hadoop.fs.s3a.bucket.{{ . }}.aws.credentials.provider org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider
+              spark.hadoop.fs.s3a.bucket.{{ . }}.access.key ${MINIO_ACCESS_KEY}
+              spark.hadoop.fs.s3a.bucket.{{ . }}.secret.key ${MINIO_SECRET_KEY}
+              spark.hadoop.fs.s3.bucket.{{ . }}.endpoint {{ $.Values.sparkConnect.minio.endpoint }}
+              spark.hadoop.fs.s3.bucket.{{ . }}.path.style.access {{ $.Values.sparkConnect.minio.pathStyle }}
+              spark.hadoop.fs.s3.bucket.{{ . }}.connection.ssl.enabled {{ $.Values.sparkConnect.minio.ssl }}
+              spark.hadoop.fs.s3.bucket.{{ . }}.aws.credentials.provider org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider
+              spark.hadoop.fs.s3.bucket.{{ . }}.access.key ${MINIO_ACCESS_KEY}
+              spark.hadoop.fs.s3.bucket.{{ . }}.secret.key ${MINIO_SECRET_KEY}
+              {{- end }}
+              spark.hadoop.fs.AbstractFileSystem.s3.impl org.apache.hadoop.fs.s3a.S3A
+              {{ if .Values.sparkConnect.ivy.enabled }}
+              spark.jars                         local:///opt/spark/ivy/hadoop-aws-3.4.1.jar,local:///opt/spark/ivy/bundle-2.35.4.jar,local:///opt/spark/ivy/iceberg-spark-runtime-4.1_2.13-1.12.0.jar{{ if $kafka }},${kafka_jars}{{ end }}
+              spark.jars.ivy                     {{ .Values.sparkConnect.ivy.mountPath }}
+              {{ else }}
+              spark.jars.packages                org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0,org.apache.hadoop:hadoop-aws:3.4.1,software.amazon.awssdk:bundle:2.35.4
+              {{- if $kafka }}
+              spark.jars                         ${kafka_jars}
+              {{- end }}
+              {{ end }}
+              EOF
+              exec /opt/spark/sbin/start-connect-server.sh
+          resources:
+            {{- toYaml .Values.sparkConnect.resources | nindent 12 }}
+          readinessProbe:
+            tcpSocket: {port: grpc}
+            periodSeconds: 5
+          {{- if or $kafka .Values.sparkConnect.ivy.enabled }}
+          volumeMounts:
+          {{- if $kafka }}
+            - name: kafka-tls
+              mountPath: /var/run/ampere-kafka
+              readOnly: true
+          {{- end }}
+          {{- if .Values.sparkConnect.ivy.enabled }}
+            - name: ivy-cache
+              mountPath: {{ .Values.sparkConnect.ivy.mountPath }}
+          {{- end }}
+          {{- end }}
+      {{- if or $kafka .Values.sparkConnect.ivy.enabled }}
+      volumes:
+        {{- if $kafka }}
+        - name: kafka-tls
+          projected:
+            defaultMode: 0444
+            sources:
+              - secret:
+                  name: ampere-source-spark
+                  items:
+                    - {key: user.key, path: user.key}
+                    - {key: user.crt, path: user.crt}
+              - secret:
+                  name: ampere-cdc-cluster-ca-cert
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+        {{- end }}
+        {{- if .Values.sparkConnect.ivy.enabled }}
+        - name: ivy-cache
+          persistentVolumeClaim:
+            claimName: ivy-cache
+        {{- end }}
+      {{- end }}
+{{- end }}

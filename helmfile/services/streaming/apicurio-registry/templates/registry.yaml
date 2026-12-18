@@ -1,0 +1,137 @@
+{{- range $role := list "writer" "reader" "database" }}
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: apicurio-{{ $role }}
+spec:
+  refreshInterval: 0s
+  secretStoreRef: {name: {{ $.Values.store }}, kind: SecretStore}
+  data:
+    - secretKey: password
+      remoteRef: {key: ampere-apicurio-{{ $role }}}
+{{- end }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: apicurio-registry
+spec:
+  secretName: apicurio-registry-tls
+  issuerRef: {name: {{ .Values.issuer }}, kind: ClusterIssuer}
+  dnsNames:
+    - apicurio-registry
+    - apicurio-registry.{{ .Release.Namespace }}.svc
+    - apicurio-registry.{{ .Release.Namespace }}.svc.cluster.local
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: apicurio-registry
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  storageClassName: {{ .Values.storageClass }}
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: apicurio-registry
+spec:
+  selector: {app: apicurio-registry}
+  ports:
+    - {name: https, port: 8443, targetPort: 8443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apicurio-registry
+spec:
+  podSelector:
+    matchLabels: {app: apicurio-registry}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {strimzi.io/name: ampere-cdc-connect-connect}
+        - podSelector:
+            matchLabels: {ampere.io/cdc-reader: spark}
+      ports: [{protocol: TCP, port: 8443}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apicurio-auth
+data:
+  application.properties: |
+{{ .Files.Get "application.properties" | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apicurio-registry
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: apicurio-registry}
+  template:
+    metadata:
+      labels: {app: apicurio-registry}
+      annotations:
+        checksum/auth: {{ (.Files.Get "application.properties") | sha256sum }}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: {{ .Values.node | quote }}}
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 1001, runAsNonRoot: true, runAsUser: 1001}
+      containers:
+        - name: registry
+          image: quay.io/apicurio/apicurio-registry:3.3.6@sha256:4374254ba4f4a472a9c2f6e81b734c220b2739d5295de425fc77159056ac72d2
+          resources:
+            requests: {cpu: 150m, memory: 640Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: QUARKUS_CONFIG_LOCATIONS, value: "file:/etc/registry/application.properties"}
+            - {name: QUARKUS_HTTP_INSECURE_REQUESTS, value: disabled}
+            - {name: QUARKUS_HTTP_SSL_CERTIFICATE_FILES, value: /tls/tls.crt}
+            - {name: QUARKUS_HTTP_SSL_CERTIFICATE_KEY_FILES, value: /tls/tls.key}
+            - {name: QUARKUS_HTTP_SSL_CERTIFICATE_RELOAD_PERIOD, value: 1h}
+            - {name: APICURIO_RULES_GLOBAL_COMPATIBILITY, value: BACKWARD_TRANSITIVE}
+            - {name: APICURIO_STORAGE_KIND, value: sql}
+            - {name: APICURIO_STORAGE_SQL_KIND, value: h2}
+            - {name: APICURIO_DATASOURCE_URL, value: "jdbc:h2:file:/data/registry"}
+            - {name: APICURIO_DATASOURCE_USERNAME, value: registry}
+            - name: APICURIO_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: apicurio-database, key: password}
+            - name: WRITER_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: apicurio-writer, key: password}
+            - name: READER_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: apicurio-reader, key: password}
+          startupProbe:
+            httpGet: {port: 9000, path: /health/ready}
+            failureThreshold: 36
+            periodSeconds: 5
+          readinessProbe:
+            httpGet: {port: 9000, path: /health/ready}
+          livenessProbe:
+            httpGet: {port: 9000, path: /health/live}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /etc/registry, readOnly: true}
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: apicurio-registry}
+        - name: config
+          configMap: {name: apicurio-auth}
+        - name: tls
+          secret: {secretName: apicurio-registry-tls}

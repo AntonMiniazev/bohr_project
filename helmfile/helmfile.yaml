@@ -30,15 +30,17 @@ repositories:
     url: https://pkgs.tailscale.com/helmcharts
 
 releases:
+  # Networking
   - name: tailscale-operator-secrets
-    chart: ./services/tailscale-oauth
+    chart: ./services/networking/tailscale/operator-secrets
     namespace: tailscale
     createNamespace: true
     labels:
+      domain: networking
       app: tailscale-operator-secrets
       tier: infra
     values:
-      - services/tailscale-oauth/values.yaml.gotmpl
+      - services/networking/tailscale/operator-secrets/values.yaml.gotmpl
     needs:
       - external-secrets/external-secrets
 
@@ -48,234 +50,209 @@ releases:
     namespace: tailscale
     createNamespace: true
     labels:
+      domain: networking
       app: tailscale-operator
       tier: infra
     needs:
       - tailscale/tailscale-operator-secrets
 
+  - name: ingress-resources
+    chart: ./services/networking/gateway/resources
+    namespace: "{{ .Environment.Values.global.namespace }}"
+    createNamespace: true
+    labels:
+      domain: networking
+      app: gateway
+      tier: infra
+    values:
+      - services/networking/gateway/resources/values.yaml.gotmpl
+    hooks:
+      - events: ["preapply"]
+        command: "bash"
+        args:
+          - "-c"
+          - "sops -d services/networking/gateway/resources/ca.secret.yaml | kubectl apply -f -"
+    needs:
+      - cert-manager/cert-manager
+
+  - name: gateway-routes
+    chart: ./services/networking/gateway/routes
+    namespace: "{{ .Environment.Values.gateway.namespace }}"
+    createNamespace: true
+    labels:
+      domain: networking
+      app: gateway
+      tier: infra
+    values:
+      - services/networking/gateway/routes/values.yaml.gotmpl
+    needs:
+      - "{{ .Environment.Values.global.namespace }}/ingress-resources"
+      - "{{ .Environment.Values.monitoring.namespace }}/kube-prometheus-stack"
+      - "{{ .Environment.Values.global.namespace }}/spark-connect"
+      - "{{ .Environment.Values.global.namespace }}/minio"
+      - "{{ .Environment.Values.global.namespace }}/airflow"
+      - "{{ .Environment.Values.global.namespace }}/lakekeeper"
+
+  # Security
   - name: cert-manager
     chart: jetstack/cert-manager
     version: 1.21.1
     namespace: cert-manager
     createNamespace: true
     labels:
+      domain: security
       app: cert-manager
       tier: infra
     values:
-      - services/cert-manager/cert-manager.values.yaml.gotmpl
+      - services/security/cert-manager/values.yaml.gotmpl
 
   - name: external-secrets
-    chart: ./services/external-secrets
+    chart: ./services/security/external-secrets
     namespace: external-secrets
     createNamespace: true
     labels:
+      domain: security
       app: external-secrets
       tier: infra
     values:
-      - services/external-secrets/external-secrets.operator.values.yaml.gotmpl
+      - services/security/external-secrets/operator.values.yaml.gotmpl
 
   - name: external-secrets-resources
-    chart: ./services/external-secrets
+    chart: ./services/security/external-secrets
     namespace: "{{ .Environment.Values.global.namespace }}"
     createNamespace: true
     labels:
+      domain: security
       app: external-secrets
       tier: infra
     values:
-      - services/external-secrets/external-secrets.values.yaml.gotmpl
+      - services/security/external-secrets/values.yaml.gotmpl
     secrets:
-      - services/external-secrets/external-secrets.credentials.yaml
+      - services/security/external-secrets/external-secrets.credentials.yaml
     needs:
       - external-secrets/external-secrets
 
-  - name: kube-prometheus-stack
-    chart: prometheus-community/kube-prometheus-stack
-    version: 80.6.0
-    namespace: "{{ .Environment.Values.monitoring.namespace }}"
-    createNamespace: true
-    labels:
-      app: monitoring
-      tier: observability
-    values:
-      - services/monitoring/kube-prometheus-stack.values.yaml.gotmpl
-    secrets:
-      - services/monitoring/grafana.credentials.yaml
-    needs:
-      - "{{ .Environment.Values.global.namespace }}/ingress-resources"
-
-  - name: spark-operator
-    chart: spark-operator/spark-operator
-    version: 2.4.0
-    namespace: spark-operator
-    createNamespace: true
-    labels:
-      app: spark-operator
-      tier: data-processing
-    values:
-      - services/spark-operator/spark-operator.values.yaml.gotmpl
-
-  - name: spark-connect
-    chart: ./services/spark-connect
-    namespace: "{{ .Environment.Values.global.namespace }}"
-    createNamespace: true
-    labels:
-      app: spark-connect
-      tier: data-processing
-    values:
-      - services/spark-connect/spark-connect.values.yaml.gotmpl
-    needs:
-      - "{{ .Environment.Values.global.namespace }}/ivy-cache"
-      - "{{ .Environment.Values.global.namespace }}/minio"
-      - "{{ .Environment.Values.global.namespace }}/ingress-resources"
-
-  - name: ampere-flight-sql
-    chart: ./services/ampere-flight-sql
-    namespace: "{{ .Environment.Values.global.namespace }}"
-    labels:
-      app: ampere-flight-sql
-      tier: data-serving
-    values:
-      - services/ampere-flight-sql/values.yaml.gotmpl
-    needs:
-      - "{{ .Environment.Values.global.namespace }}/lakekeeper"
-      - "{{ .Environment.Values.global.namespace }}/external-secrets-resources"
-      - tailscale/tailscale-operator
-
-  - name: airflow-spark-rbac
-    chart: ./services/airflow-spark-rbac
-    namespace: "{{ .Environment.Values.global.namespace }}"
-    createNamespace: true
-    labels:
-      app: airflow-spark-rbac
-      tier: workflow
-    values:
-      - services/airflow-spark-rbac/airflow-spark-rbac.values.yaml.gotmpl
-
+  # Storage
   - name: ivy-cache
-    chart: ./services/ivy-cache
+    chart: ./services/storage/ivy-cache
     namespace: "{{ .Environment.Values.global.namespace }}"
     createNamespace: true
     labels:
+      domain: storage
       app: ivy-cache
       tier: storage
     values:
-      - services/ivy-cache/ivy-cache.values.yaml.gotmpl
+      - services/storage/ivy-cache/values.yaml.gotmpl
 
-  - name: ingress-resources
-    chart: ./services/ingress
-    namespace: "{{ .Environment.Values.global.namespace }}"
+  - name: postgresql
+    chart: ./services/storage/postgresql
+    namespace: ampere
     createNamespace: true
     labels:
-      app: gateway
-      tier: infra
+      domain: storage
+      app: postgresql
+      tier: database
     values:
-      - services/ingress/gateway.values.yaml.gotmpl
+      - services/storage/postgresql/values.yaml.gotmpl
+    secrets:
+      - services/storage/postgresql/postgresql.credentials.yaml
+
+  - name: minio
+    chart: ./services/storage/minio
+    namespace: ampere
+    createNamespace: true
+    labels:
+      domain: storage
+      app: minio
+      tier: storage
+    values:
+      - services/storage/minio/values.yaml.gotmpl
     hooks:
       - events: ["preapply"]
         command: "bash"
         args:
           - "-c"
-          - "sops -d services/ingress/ca.secret.yaml | kubectl apply -f -"
-    needs:
-      - cert-manager/cert-manager
+          - "sops -d services/storage/minio/minio.credentials.yaml | kubectl apply -n ampere -f -"
 
-  - name: keda
-    chart: kedacore/keda
-    version: 2.16.0
-    namespace: keda
-    createNamespace: true
-    labels:
-      app: keda
-      tier: infra
-    values:
-      - services/keda/keda.values.yaml.gotmpl
-
-  - name: postgresql
-    chart: ./services/postgresql
-    namespace: ampere
-    createNamespace: true
-    labels:
-      app: postgresql
-      tier: database
-    values:
-      - services/postgresql/postgresql.values.yaml.gotmpl
-    secrets:
-      - services/postgresql/postgresql.credentials.yaml
-
+  # Streaming
   - name: strimzi-kafka-operator
     chart: oci://quay.io/strimzi-helm/strimzi-kafka-operator
     version: 0.51.0
     condition: cdc.enabled
     namespace: ampere
     labels:
+      domain: streaming
       app: ampere-cdc-operator
       tier: data-processing
     values:
-      - services/cdc/operator.values.yaml.gotmpl
+      - services/streaming/kafka/strimzi-operator/values.yaml.gotmpl
+
+  - name: apicurio-registry
+    chart: ./services/streaming/apicurio-registry
+    condition: cdc.registry.enabled
+    namespace: ampere
+    labels:
+      domain: streaming
+      app: apicurio-registry
+    values:
+      - services/streaming/apicurio-registry/values.yaml.gotmpl
+    needs:
+      - ampere/external-secrets-resources
+      - ampere/ingress-resources
 
   - name: ampere-cdc
-    chart: ./services/cdc
+    chart: ./services/streaming/kafka/ampere-cdc
     condition: cdc.enabled
     namespace: ampere
     labels:
+      domain: streaming
       app: ampere-cdc
       tier: data-processing
     values:
-      - services/cdc/values.yaml.gotmpl
+      - services/streaming/kafka/ampere-cdc/values.yaml.gotmpl
     needs:
+      - ampere/apicurio-registry
       - ampere/strimzi-kafka-operator
       - ampere/external-secrets-resources
       - ampere/postgresql
 
   - name: kafbat
-    chart: ./services/kafbat
+    chart: ./services/streaming/kafka/kafbat
     condition: cdc.kafbat.enabled
     namespace: ampere
     labels:
+      domain: streaming
       app: kafbat
       tier: data-processing
     values:
-      - services/kafbat/values.yaml.gotmpl
+      - services/streaming/kafka/kafbat/values.yaml.gotmpl
     needs:
       - ampere/ampere-cdc
       - ampere/ingress-resources
 
-  - name: minio
-    chart: ./services/minio
-    namespace: ampere
-    createNamespace: true
-    labels:
-      app: minio
-      tier: storage
-    values:
-      - services/minio/minio.values.yaml.gotmpl
-    hooks:
-      - events: ["preapply"]
-        command: "bash"
-        args:
-          - "-c"
-          - "sops -d services/minio/minio.credentials.yaml | kubectl apply -n ampere -f -"
-
+  # Catalog
   - name: lakekeeper-prereqs
-    chart: ./services/lakekeeper-prereqs
+    chart: ./services/catalog/lakekeeper/prereqs
     namespace: ampere
     labels:
+      domain: catalog
       app: lakekeeper
       tier: governance
     values:
-      - services/lakekeeper-prereqs/values.yaml.gotmpl
+      - services/catalog/lakekeeper/prereqs/values.yaml.gotmpl
     needs:
       - ampere/postgresql
       - ampere/minio
 
   - name: lakekeeper-network
-    chart: ./services/lakekeeper-network
+    chart: ./services/catalog/lakekeeper/network
     namespace: ampere
     labels:
+      domain: catalog
       app: lakekeeper
       tier: governance
     values:
-      - services/lakekeeper-network/values.yaml.gotmpl
+      - services/catalog/lakekeeper/network/values.yaml.gotmpl
     needs:
       - ampere/ingress-resources
 
@@ -284,34 +261,61 @@ releases:
     version: 0.12.0
     namespace: ampere
     labels:
+      domain: catalog
       app: lakekeeper
       tier: governance
     values:
-      - services/lakekeeper/lakekeeper.values.yaml.gotmpl
+      - services/catalog/lakekeeper/server/values.yaml.gotmpl
     needs:
       - ampere/lakekeeper-prereqs
       - ampere/lakekeeper-network
 
   - name: lakekeeper-warehouses
-    chart: ./services/lakekeeper-warehouses
+    chart: ./services/catalog/lakekeeper/warehouses
     namespace: ampere
     labels:
+      domain: catalog
       app: lakekeeper
       tier: governance
     values:
-      - services/lakekeeper-warehouses/values.yaml.gotmpl
+      - services/catalog/lakekeeper/warehouses/values.yaml.gotmpl
     needs:
       - ampere/lakekeeper
       - ampere/external-secrets-resources
 
+  # Orchestration
+  - name: airflow-spark-rbac
+    chart: ./services/orchestration/airflow/spark-rbac
+    namespace: "{{ .Environment.Values.global.namespace }}"
+    createNamespace: true
+    labels:
+      domain: orchestration
+      app: airflow-spark-rbac
+      tier: workflow
+    values:
+      - services/orchestration/airflow/spark-rbac/values.yaml.gotmpl
+
+  - name: keda
+    chart: kedacore/keda
+    version: 2.16.0
+    namespace: keda
+    createNamespace: true
+    labels:
+      domain: orchestration
+      app: keda
+      tier: infra
+    values:
+      - services/orchestration/keda/values.yaml.gotmpl
+
   - name: airflow-dags-source
-    chart: ./services/airflow-dags-source
+    chart: ./services/orchestration/airflow/dags-source
     namespace: ampere
     labels:
+      domain: orchestration
       app: airflow-dags-source
       tier: workflow
     values:
-      - services/airflow-dags-source/values.yaml.gotmpl
+      - services/orchestration/airflow/dags-source/values.yaml.gotmpl
     needs:
       - ampere/ivy-cache
 
@@ -321,38 +325,92 @@ releases:
     namespace: ampere
     createNamespace: true
     labels:
+      domain: orchestration
       app: airflow
       tier: workflow
     values:
-      - services/airflow/airflow.values.yaml.gotmpl
+      - services/orchestration/airflow/server/values.yaml.gotmpl
     secrets:
-      - services/airflow/airflow.credentials.yaml
-      - services/airflow/airflow.webserver-secret.yaml
+      - services/orchestration/airflow/server/airflow.credentials.yaml
+      - services/orchestration/airflow/server/airflow.webserver-secret.yaml
     hooks:
       - events: ["preapply"]
         command: "bash"
         args:
           - "-c"
-          - "sops -d services/airflow/git-credentials.yaml | kubectl apply -n ampere -f -"
+          - "sops -d services/orchestration/airflow/server/git-credentials.yaml | kubectl apply -n ampere -f -"
     needs:
       - keda/keda
       - "{{ .Environment.Values.global.namespace }}/airflow-spark-rbac"
       - "ampere/postgresql"
       - "ampere/airflow-dags-source"
 
-  - name: gateway-routes
-    chart: ./services/gateway-routes
-    namespace: "{{ .Environment.Values.gateway.namespace }}"
+  # Compute
+  - name: spark-operator
+    chart: spark-operator/spark-operator
+    version: 2.4.0
+    namespace: spark-operator
     createNamespace: true
     labels:
-      app: gateway
-      tier: infra
+      domain: compute
+      app: spark-operator
+      tier: data-processing
     values:
-      - services/gateway-routes/gateway-routes.values.yaml.gotmpl
+      - services/compute/spark/operator/values.yaml.gotmpl
+
+  - name: spark-connect
+    chart: ./services/compute/spark/connect
+    namespace: "{{ .Environment.Values.global.namespace }}"
+    createNamespace: true
+    labels:
+      domain: compute
+      app: spark-connect
+      tier: data-processing
+    values:
+      - services/compute/spark/connect/values.yaml.gotmpl
+    needs:
+      - "{{ .Environment.Values.global.namespace }}/ivy-cache"
+      - "{{ .Environment.Values.global.namespace }}/minio"
+      - "{{ .Environment.Values.global.namespace }}/ingress-resources"
+      - "{{ .Environment.Values.global.namespace }}/ampere-cdc"
+
+  # Serving
+  - name: ampere-flight-sql
+    chart: ./services/serving/ampere-flight-sql
+    namespace: "{{ .Environment.Values.global.namespace }}"
+    labels:
+      domain: serving
+      app: ampere-flight-sql
+      tier: data-serving
+    values:
+      - services/serving/ampere-flight-sql/values.yaml.gotmpl
+    needs:
+      - "{{ .Environment.Values.global.namespace }}/lakekeeper"
+      - "{{ .Environment.Values.global.namespace }}/external-secrets-resources"
+      - tailscale/tailscale-operator
+
+  # Observability
+  - name: kube-prometheus-stack
+    chart: prometheus-community/kube-prometheus-stack
+    version: 80.6.0
+    namespace: "{{ .Environment.Values.monitoring.namespace }}"
+    createNamespace: true
+    labels:
+      domain: observability
+      app: monitoring
+      tier: observability
+    values:
+      - services/observability/kube-prometheus-stack/values.yaml.gotmpl
+    secrets:
+      - services/observability/kube-prometheus-stack/grafana.credentials.yaml
     needs:
       - "{{ .Environment.Values.global.namespace }}/ingress-resources"
+
+  - name: platform-deployments
+    chart: ./services/observability/platform-deployments
+    namespace: "{{ .Environment.Values.monitoring.namespace }}"
+    labels:
+      domain: observability
+      app: platform-deployments
+    needs:
       - "{{ .Environment.Values.monitoring.namespace }}/kube-prometheus-stack"
-      - "{{ .Environment.Values.global.namespace }}/spark-connect"
-      - "{{ .Environment.Values.global.namespace }}/minio"
-      - "{{ .Environment.Values.global.namespace }}/airflow"
-      - "{{ .Environment.Values.global.namespace }}/lakekeeper"

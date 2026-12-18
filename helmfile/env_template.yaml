@@ -14,6 +14,9 @@ monitoring:
   namespace: monitoring
   node: MONITORING_NODE
 cdc:
+  registry:
+    enabled: false
+  avroEnabled: false
   postgres18Cutover: false
   bootstrapResetEnabled: false
   enabled: false
@@ -34,6 +37,7 @@ spark:
   jobNamespaces:
     - NAMESPACE
 sparkConnect:
+  kafkaEnabled: false
   enabled: true
   node: SPARK_NODE
   master: local[3]

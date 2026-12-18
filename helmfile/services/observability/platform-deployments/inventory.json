@@ -1,0 +1,137 @@
+[
+  {
+    "domain": "orchestration",
+    "namespace": "ampere",
+    "label_name": "airflow"
+  },
+  {
+    "domain": "orchestration",
+    "namespace": "ampere",
+    "label_name": "airflow-dags-source"
+  },
+  {
+    "domain": "orchestration",
+    "namespace": "ampere",
+    "label_name": "airflow-spark-rbac"
+  },
+  {
+    "domain": "streaming",
+    "namespace": "ampere",
+    "label_name": "ampere-cdc"
+  },
+  {
+    "domain": "serving",
+    "namespace": "ampere",
+    "label_name": "ampere-flight-sql"
+  },
+  {
+    "domain": "streaming",
+    "namespace": "ampere",
+    "label_name": "apicurio-registry"
+  },
+  {
+    "domain": "security",
+    "namespace": "ampere",
+    "label_name": "external-secrets-resources"
+  },
+  {
+    "domain": "networking",
+    "namespace": "ampere",
+    "label_name": "ingress-resources"
+  },
+  {
+    "domain": "storage",
+    "namespace": "ampere",
+    "label_name": "ivy-cache"
+  },
+  {
+    "domain": "streaming",
+    "namespace": "ampere",
+    "label_name": "kafbat"
+  },
+  {
+    "domain": "catalog",
+    "namespace": "ampere",
+    "label_name": "lakekeeper"
+  },
+  {
+    "domain": "catalog",
+    "namespace": "ampere",
+    "label_name": "lakekeeper-network"
+  },
+  {
+    "domain": "catalog",
+    "namespace": "ampere",
+    "label_name": "lakekeeper-prereqs"
+  },
+  {
+    "domain": "catalog",
+    "namespace": "ampere",
+    "label_name": "lakekeeper-warehouses"
+  },
+  {
+    "domain": "storage",
+    "namespace": "ampere",
+    "label_name": "minio"
+  },
+  {
+    "domain": "storage",
+    "namespace": "ampere",
+    "label_name": "postgresql"
+  },
+  {
+    "domain": "compute",
+    "namespace": "ampere",
+    "label_name": "spark-connect"
+  },
+  {
+    "domain": "streaming",
+    "namespace": "ampere",
+    "label_name": "strimzi-kafka-operator"
+  },
+  {
+    "domain": "networking",
+    "namespace": "ampere-gateway",
+    "label_name": "gateway-routes"
+  },
+  {
+    "domain": "security",
+    "namespace": "cert-manager",
+    "label_name": "cert-manager"
+  },
+  {
+    "domain": "security",
+    "namespace": "external-secrets",
+    "label_name": "external-secrets"
+  },
+  {
+    "domain": "orchestration",
+    "namespace": "keda",
+    "label_name": "keda"
+  },
+  {
+    "domain": "observability",
+    "namespace": "monitoring",
+    "label_name": "kube-prometheus-stack"
+  },
+  {
+    "domain": "observability",
+    "namespace": "monitoring",
+    "label_name": "platform-deployments"
+  },
+  {
+    "domain": "compute",
+    "namespace": "spark-operator",
+    "label_name": "spark-operator"
+  },
+  {
+    "domain": "networking",
+    "namespace": "tailscale",
+    "label_name": "tailscale-operator"
+  },
+  {
+    "domain": "networking",
+    "namespace": "tailscale",
+    "label_name": "tailscale-operator-secrets"
+  }
+]

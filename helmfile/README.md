@@ -47,18 +47,18 @@ Services and roles
 - External Secrets resources (external-secrets chart): SecretStore and ExternalSecret manifests for Key Vault-backed secrets.
 - [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack) (prometheus-community chart): Prometheus metrics collection with Grafana dashboards.
 - [Spark Operator](https://github.com/kubeflow/spark-operator) (spark-operator chart): runs SparkApplication workloads for ETL and batch processing.
-- [Ivy cache](services/ivy-cache) (custom chart): shared PVC for Spark JAR dependencies, mountable by Spark driver/executor pods.
-- [Airflow Spark RBAC](services/airflow-spark-rbac) (custom chart): grants the Airflow worker service account permissions to create SparkApplication CRs.
-- [Gateway resources](services/ingress) (custom chart): shared Gateway listeners, local CA certificates, and internal TLS configuration.
-- [Gateway routes](services/gateway-routes) (custom chart): HTTPRoutes for Airflow, MinIO, Grafana, and Lakekeeper, plus the Spark Connect GRPCRoute.
-- [PostgreSQL](services/postgresql) (custom chart): metadata and operational databases for Airflow and application workloads, exposed through a dedicated NodePort and the Ubuntu host TCP proxy.
-- [MinIO](services/minio) (custom chart): S3-compatible object storage.
+- [Ivy cache](services/storage/ivy-cache) (custom chart): shared PVC for Spark JAR dependencies, mountable by Spark driver/executor pods.
+- [Airflow Spark RBAC](services/orchestration/airflow/spark-rbac) (custom chart): grants the Airflow worker service account permissions to create SparkApplication CRs.
+- [Gateway resources](services/networking/gateway/resources) (custom chart): shared Gateway listeners, local CA certificates, and internal TLS configuration.
+- [Gateway routes](services/networking/gateway/routes) (custom chart): HTTPRoutes for Airflow, MinIO, Grafana, and Lakekeeper, plus the Spark Connect GRPCRoute.
+- [PostgreSQL](services/storage/postgresql) (custom chart): metadata and operational databases for Airflow and application workloads, exposed through a dedicated NodePort and the Ubuntu host TCP proxy.
+- [MinIO](services/storage/minio) (custom chart): S3-compatible object storage.
 - [Airflow](https://airflow.apache.org/docs/helm-chart/1.18.0/) (apache-airflow chart): orchestration for pipelines and DAG execution.
 - [KEDA](https://github.com/kedacore/charts) (kedacore chart): event-driven autoscaling for Airflow workers.
-- [Spark Connect](services/spark-connect) (custom chart): Spark Connect endpoint for remote notebooks/clients.
-- [Lakekeeper](services/lakekeeper) (official chart): Iceberg REST catalog and web UI, backed by PostgreSQL and MinIO.
-- [Ampere Flight SQL](services/ampere-flight-sql) (custom chart): read-only DuckDB query service over standard Arrow Flight SQL. It attaches Lakekeeper Gold and is reachable from Curie through Tailscale on TCP 8815.
-- [Airflow DAG source](services/airflow-dags-source) (custom chart): publishes the complete `main` branch DAG tree every 60 seconds.
+- [Spark Connect](services/compute/spark/connect) (custom chart): Spark Connect endpoint for remote notebooks/clients.
+- [Lakekeeper](services/catalog/lakekeeper/server) (official chart): Iceberg REST catalog and web UI, backed by PostgreSQL and MinIO.
+- [Ampere Flight SQL](services/serving/ampere-flight-sql) (custom chart): read-only DuckDB query service over standard Arrow Flight SQL. It attaches Lakekeeper Gold and is reachable from Curie through Tailscale on TCP 8815.
+- [Airflow DAG source](services/orchestration/airflow/dags-source) (custom chart): publishes the complete `main` branch DAG tree every 60 seconds.
 
 Versions (current defaults)
 - cert-manager chart `1.21.1`: [`helmfile.yaml`](helmfile.yaml)
@@ -77,13 +77,13 @@ Secrets handling
 - External Secrets Operator uses SOPS-decrypted Key Vault credentials to sync secrets into Kubernetes.
 
 Credential templates
-- [`services/postgresql/postgresql.credentials_template.yaml`](services/postgresql/postgresql.credentials_template.yaml)
-- [`services/airflow/airflow.credentials_template.yaml`](services/airflow/airflow.credentials_template.yaml)
-- [`services/airflow/airflow.webserver-secret_template.yaml`](services/airflow/airflow.webserver-secret_template.yaml)
-- [`services/airflow/git-credentials_template.yaml`](services/airflow/git-credentials_template.yaml)
-- [`services/minio/minio.credentials_template.yaml`](services/minio/minio.credentials_template.yaml)
-- [`services/external-secrets/external-secrets.credentials_template.yaml`](services/external-secrets/external-secrets.credentials_template.yaml)
-- [`services/monitoring/grafana.credentials_template.yaml`](services/monitoring/grafana.credentials_template.yaml)
+- [`services/storage/postgresql/postgresql.credentials_template.yaml`](services/storage/postgresql/postgresql.credentials_template.yaml)
+- [`services/orchestration/airflow/server/airflow.credentials_template.yaml`](services/orchestration/airflow/server/airflow.credentials_template.yaml)
+- [`services/orchestration/airflow/server/airflow.webserver-secret_template.yaml`](services/orchestration/airflow/server/airflow.webserver-secret_template.yaml)
+- [`services/orchestration/airflow/server/git-credentials_template.yaml`](services/orchestration/airflow/server/git-credentials_template.yaml)
+- [`services/storage/minio/minio.credentials_template.yaml`](services/storage/minio/minio.credentials_template.yaml)
+- [`services/security/external-secrets/external-secrets.credentials_template.yaml`](services/security/external-secrets/external-secrets.credentials_template.yaml)
+- [`services/observability/kube-prometheus-stack/grafana.credentials_template.yaml`](services/observability/kube-prometheus-stack/grafana.credentials_template.yaml)
 
 Configuration inputs
 - Environment values: [`env.yaml`](env.yaml)
@@ -114,14 +114,14 @@ The `ampere` environment is defined in [`environments.yaml`](environments.yaml).
 Files to review
 - [`helmfile.yaml`](helmfile.yaml)
 - [`env.yaml`](env.yaml)
-- [`services/postgresql`](services/postgresql)
-- [`services/minio`](services/minio)
-- [`services/airflow`](services/airflow)
-- [`services/airflow-spark-rbac`](services/airflow-spark-rbac)
-- [`services/ivy-cache`](services/ivy-cache)
-- [`services/keda`](services/keda)
-- [`services/external-secrets`](services/external-secrets)
-- [`services/spark-connect`](services/spark-connect)
-- [`services/lakekeeper`](services/lakekeeper)
-- [`services/ampere-flight-sql`](services/ampere-flight-sql)
-- [`services/airflow-dags-source`](services/airflow-dags-source)
+- [`services/storage/postgresql`](services/storage/postgresql)
+- [`services/storage/minio`](services/storage/minio)
+- [`services/orchestration/airflow/server`](services/orchestration/airflow/server)
+- [`services/orchestration/airflow/spark-rbac`](services/orchestration/airflow/spark-rbac)
+- [`services/storage/ivy-cache`](services/storage/ivy-cache)
+- [`services/orchestration/keda`](services/orchestration/keda)
+- [`services/security/external-secrets`](services/security/external-secrets)
+- [`services/compute/spark/connect`](services/compute/spark/connect)
+- [`services/catalog/lakekeeper/server`](services/catalog/lakekeeper/server)
+- [`services/serving/ampere-flight-sql`](services/serving/ampere-flight-sql)
+- [`services/orchestration/airflow/dags-source`](services/orchestration/airflow/dags-source)

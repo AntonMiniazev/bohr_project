@@ -1,0 +1,11 @@
+kafkaLan: {}
+tables:
+  - orders
+  - order_product
+  - order_status_history
+  - payments
+  - delivery_tracking
+  - products
+  - costing
+  - clients
+  - delivery_resource
