@@ -43,10 +43,13 @@ spec:
   authorization:
     type: simple
     acls:
-      {{- range list "ampere_source.orders" "ampere_source.order_product" "ampere_source.order_status_history" "ampere_source.payments" "ampere_source.delivery_tracking" "transaction" }}
-      - resource: {type: topic, name: ampere_source_cdc.{{ . }}}
+      {{- $tables := ternary .Values.tables (slice .Values.tables 0 5) .Values.avroEnabled }}
+      {{- range $tables }}
+      - resource: {type: topic, name: ampere_source_cdc.ampere_source.{{ . }}}
         operations: [Describe, Create, Delete]
       {{- end }}
+      - resource: {type: topic, name: ampere_source_cdc.transaction}
+        operations: [Describe, Create, Delete]
 ---
 apiVersion: v1
 kind: ServiceAccount

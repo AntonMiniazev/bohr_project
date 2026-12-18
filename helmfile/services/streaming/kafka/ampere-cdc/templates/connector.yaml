@@ -24,8 +24,8 @@ spec:
     table.include.list: '{{ range $i, $table := $tables }}{{ if $i }},{{ end }}ampere_source\.{{ $table }}{{ end }}'
     topic.prefix: ampere_source_cdc
     {{- if .Values.avroEnabled }}
-    {{- if or .Values.bootstrapResetEnabled (not .Values.postgres18Cutover) }}
-    {{- fail "Avro requires PostgreSQL 18 and the five-table reset must be disabled" }}
+    {{- if not .Values.postgres18Cutover }}
+    {{- fail "Avro requires PostgreSQL 18" }}
     {{- end }}
     decimal.handling.mode: precise
     time.precision.mode: adaptive
@@ -50,7 +50,7 @@ spec:
     decimal.handling.mode: "string"
     {{- end }}
     # New Connect offset namespace.
-    snapshot.mode: {{ ternary "no_data" "initial" (.Values.postgres18Cutover | default false) }}
+    snapshot.mode: initial
     provide.transaction.metadata: true
     # Transactional logical messages advance the slot even on quiet days.
     message.prefix.include.list: ampere_source_cdc
