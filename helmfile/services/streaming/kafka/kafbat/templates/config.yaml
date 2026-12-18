@@ -9,6 +9,13 @@ data:
         - name: ampere-cdc
           bootstrap-servers: ampere-cdc-kafka-bootstrap:9093
           read-only: true
+          schema-registry: http://127.0.0.1:8081
+          schema-registry-auth:
+            username: reader
+            password: ${APICURIO_READER_PASSWORD}
+          schema-registry-show-null-values: true
+          default-key-serde: SchemaRegistry
+          default-value-serde: SchemaRegistry
           properties:
             security.protocol: SSL
             ssl.truststore.type: PEM
@@ -25,3 +32,11 @@ data:
           password: ${KAFBAT_LOGIN_PASSWORD}
     server:
       forward-headers-strategy: framework
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafbat-registry-proxy
+data:
+  default.conf: |
+{{ .Files.Get "registry-proxy.nginx.conf" | indent 4 }}

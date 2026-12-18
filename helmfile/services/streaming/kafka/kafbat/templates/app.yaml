@@ -13,6 +13,7 @@ spec:
         app.kubernetes.io/name: kafbat
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+        checksum/registry-proxy: {{ (.Files.Get "registry-proxy.nginx.conf") | sha256sum }}
     spec:
       nodeSelector:
         kubernetes.io/hostname: {{ required "Kafbat node is required" .Values.node | quote }}
@@ -33,6 +34,11 @@ spec:
                 secretKeyRef:
                   name: kafbat-login
                   key: password
+            - name: APICURIO_READER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: apicurio-reader
+                  key: password                  
           resources:
             requests:
               cpu: 200m
@@ -53,6 +59,28 @@ spec:
             - name: broker-ca
               mountPath: /etc/kafbat/tls
               readOnly: true
+        - name: registry-proxy
+          image: nginxinc/nginx-unprivileged:1.28-alpine
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: registry-proxy-config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: registry-ca
+              mountPath: /etc/nginx/registry-ca
+              readOnly: true              
       volumes:
         - name: config
           configMap:
@@ -63,6 +91,15 @@ spec:
             items:
               - key: ca.crt
                 path: ca.crt
+        - name: registry-proxy-config
+          configMap:
+            name: kafbat-registry-proxy
+        - name: registry-ca
+          configMap:
+            name: local-ca-public
+            items:
+              - key: ca.crt
+                path: ca.crt                
 ---
 apiVersion: v1
 kind: Service

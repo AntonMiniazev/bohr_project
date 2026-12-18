@@ -59,6 +59,8 @@ spec:
             matchLabels: {strimzi.io/name: ampere-cdc-connect-connect}
         - podSelector:
             matchLabels: {ampere.io/cdc-reader: spark}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: kafbat}
       ports: [{protocol: TCP, port: 8443}]
 ---
 apiVersion: v1
