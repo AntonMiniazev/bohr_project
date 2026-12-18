@@ -28,4 +28,4 @@ jobs:
           context: custom_images/debezium-connect
           push: true
           platforms: linux/amd64
-          tags: ghcr.io/antonminiazev/ampere-debezium-connect:v0.1.0
+          tags: ghcr.io/antonminiazev/ampere-debezium-connect:v0.2.0
