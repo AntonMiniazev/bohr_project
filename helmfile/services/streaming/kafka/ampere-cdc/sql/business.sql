@@ -23,6 +23,15 @@ GRANT SELECT ON ampere_source.orders,
   ampere_source.costing,
   ampere_source.clients,
   ampere_source.delivery_resource TO ampere_cdc;
+ALTER TABLE ampere_source.orders REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.order_product REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.order_status_history REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.payments REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.delivery_tracking REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.products REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.costing REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.clients REPLICA IDENTITY FULL;
+ALTER TABLE ampere_source.delivery_resource REPLICA IDENTITY FULL;  
 ALTER PUBLICATION ampere_source_cdc SET TABLE ampere_source.orders,
   ampere_source.order_product,
   ampere_source.order_status_history,
