@@ -1,6 +1,0 @@
-[Unit]
-Description=Ampere daily stop window
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/systemctl --no-block suspend

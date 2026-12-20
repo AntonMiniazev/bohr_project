@@ -1,7 +1,7 @@
 # Architecture Documentation
 
 ## Overview
-C4-like documentation for the Iceberg home-lab platform. The diagrams show VM provisioning, Kubernetes bootstrap, and the deployed services, including Airflow, Spark Connect, Lakekeeper, the private Flight SQL endpoint, PostgreSQL, MinIO, and the CDC stack with Apicurio Registry. See [host scheduling](../ops/host-schedule/README.md) for the suspend and resume sequence.
+C4-like documentation for the Iceberg home-lab platform. The diagrams show VM provisioning, Kubernetes bootstrap, and the deployed services, including Airflow, Spark Connect, Lakekeeper, the private Flight SQL endpoint, PostgreSQL, MinIO, and the CDC stack with Apicurio Registry.
 
 
 ## Diagram inventory
