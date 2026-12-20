@@ -20,8 +20,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: .
-          file: custom_images/minio/Dockerfile
+          context: docker/minio
           push: true
           platforms: linux/amd64
           tags: ghcr.io/antonminiazev/bohr-minio:RELEASE.2025-09-07T16-13-09Z-cpuv1
