@@ -21,7 +21,7 @@ C4-like documentation for the Iceberg home-lab platform. The diagrams show VM pr
 
 ## Rendering
 `.github/workflows/render-diagrams.yml` renders any updated `.puml` files in CI. When a pull request or push touches `docs/diagrams/**`, the workflow:
-1. Installs Java, Graphviz, and PlantUML.
+1. Installs Java and Graphviz, then verifies the pinned PlantUML download. The diagrams use the C4 library bundled with that release.
 2. Generates SVGs inside `docs/images`.
 3. Commits the refreshed diagrams back to the branch via `git-auto-commit-action`.
 

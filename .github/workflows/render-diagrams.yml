@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "docs/diagrams/**/*.puml"
+      - ".github/workflows/render-diagrams.yml"
   workflow_dispatch:
 
 jobs:
@@ -19,9 +20,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y default-jre graphviz curl
 
-      - name: Download latest PlantUML
+      - name: Download pinned PlantUML and verify checksum
         run: |
-          curl -L -o plantuml.jar https://github.com/plantuml/plantuml/releases/latest/download/plantuml.jar
+          curl -fsSL -o plantuml.jar https://github.com/plantuml/plantuml/releases/download/v1.2026.10/plantuml.jar
+          echo "e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686  plantuml.jar" | sha256sum -c -
 
       - name: Clean old diagrams
         run: |
@@ -31,7 +33,7 @@ jobs:
       - name: Render diagrams (SVG)
         run: |
           java -jar plantuml.jar \
-            -tsvg \
+            -failfast2 -tsvg \
             -o "$GITHUB_WORKSPACE/docs/images" \
             docs/diagrams/*.puml
 
