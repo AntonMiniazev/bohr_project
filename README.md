@@ -20,20 +20,9 @@ This repository provisions a KVM/libvirt VM fleet and an Iceberg data platform o
 2) Bootstrap Kubernetes with kubeadm + Cilium.
 3) Deploy platform services, ingress, and secrets with Helmfile.
 
-## Current delivery status
-- Step 1: Internal home-lab cluster on KVM/libvirt completed.
-- Step 2: Core platform services via Helmfile completed.
-- Step 5: CI/CD image build and push automation completed.
-- Step 6: Spark Connect deployment completed (`sparkconnect.local`).
-- Step 7: Lakekeeper Iceberg catalog deployed (`lakekeeper.local`).
-- Step 3 and Step 4 remain postponed (public API cluster and custom image refactor rollout).
-
-## Access endpoints (home Wi-Fi DNS)
+## Access endpoints
 - `airflow.local`
 - `minio.local`
 - `s3.minio.local`
 - `sparkconnect.local`
 - `lakekeeper.local`
-
-## Secrets
-Secrets are stored encrypted with SOPS + Azure Key Vault. Use the credential templates under [`helmfile/services`](helmfile/services) and the Terraform variables template [`terraform/libvirt/terraform_template.tfvars_`](terraform/libvirt/terraform_template.tfvars_) to create new values before encrypting them.
