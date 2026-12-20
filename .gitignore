@@ -3,8 +3,8 @@
 # =========================
 .DS_Store
 Thumbs.db
-ops/*
-!ops/host-schedule/
+/ops/
+/archive/
 
 # =========================
 # Terraform

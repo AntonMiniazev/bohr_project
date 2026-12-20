@@ -1,8 +1,0 @@
-[Unit]
-Description=Ampere daily start window
-After=libvirtd.service network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/ampere-window-start.sh

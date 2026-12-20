@@ -14,7 +14,7 @@ Browse the [generated release map](RELEASES.md) for release names, domains, char
 
 Open **Platform deployments** in Grafana for Helm status and revision, workload availability, and CDC task health. The dashboard uses the existing kube-state-metrics and Prometheus. Alertmanager delivery is disabled in the current Helmfile values.
 
-The PostgreSQL CDC path uses the Strimzi-managed Kafka Connect worker, Debezium, and Apicurio Registry. Kafka keys and non-null values use Avro with a magic byte followed by a four-byte Registry global ID. Kafbat provides interactive inspection. See [host scheduling](../ops/host-schedule/README.md) for the suspend and resume sequence.
+The PostgreSQL CDC path uses the Strimzi-managed Kafka Connect worker, Debezium, and Apicurio Registry. Kafka keys and non-null values use Avro with a magic byte followed by a four-byte Registry global ID. Kafbat provides interactive inspection.
 
 ## Prerequisites
 

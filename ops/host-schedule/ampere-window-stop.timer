@@ -1,9 +1,0 @@
-[Unit]
-Description=Suspend Ampere daily at 05:30 UTC
-
-[Timer]
-OnCalendar=*-*-* 05:30:00
-AccuracySec=1min
-
-[Install]
-WantedBy=timers.target

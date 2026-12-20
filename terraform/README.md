@@ -121,4 +121,4 @@ terraform apply -var-file=terraform.tfvars
 
 The cloud-init templates install QEMU Guest Agent and set the logind inhibitor delay to 180 seconds. The kubeadm init configuration publishes a kubelet configuration with a 180-second shutdown window, including 30 seconds for critical pods. New workers inherit it from the control plane through kubeadm join. An existing control plane may still publish older values, so verify the live `kube-system/kubelet-config` ConfigMap before attaching new workers.
 
-See the [host scheduling runbook](../ops/host-schedule/README.md) for the pinned libvirt provider's guest-agent channel limitation and the post-provisioning checks.
+The pinned libvirt 0.9.0 provider does not expose the QEMU guest-agent channel in its Terraform schema. For a new VM, configure the persistent channel while the VM is off and verify it with `virsh qemu-agent-command VM_NAME '{"execute":"guest-ping"}'` after startup. The host schedule scripts and runbook are machine-local under `ops/host-schedule/`.
