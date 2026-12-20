@@ -13,8 +13,8 @@ Container_Boundary(provisioning, "Provisioning Pipeline") {
     Component(tfMain, "Terraform libvirt main.tf", "IaC", "VM, network, and disk definitions")
     Component(tfTemplates, "Cloud-Init templates", "Templates", "cloud-init userdata and bootstrap scripts")
     Component(tfScripts, "Bootstrap scripts", "Scripts", "OS/kubeadm stages and readiness gates")
-    Component(cloudinit, "Cloud-Init", "Bootstrap", "Configures networking and OS prerequisites")
-    Component(kubeadm, "kubeadm", "Bootstrap", "Initializes control plane and joins workers")
+    Component(cloudinit, "Cloud-Init", "Bootstrap", "Configures networking, QEMU Guest Agent and logind shutdown delay")
+    Component(kubeadm, "kubeadm", "Bootstrap", "Initializes the control plane and distributes kubelet shutdown settings at join")
     Component(cilium, "Cilium", "CNI + Gateway controller", "Enables pod networking and reconciles Gateway API resources")
     Component(localpath, "local-path-provisioner", "StorageClass", "Provides default storage")
 }

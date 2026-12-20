@@ -116,3 +116,9 @@ terraform apply -var-file=terraform.tfvars
 - Each worker VM applies network config, installs containerd and Kubernetes node components, then joins the cluster using the join script served by the control plane.
   - Worker bootstrap + join flow: [`libvirt/templates/cloud-init/worker.tpl`](libvirt/templates/cloud-init/worker.tpl)
   - Worker network plan: [`libvirt/templates/bootstrap/netplan.yaml.tpl`](libvirt/templates/bootstrap/netplan.yaml.tpl)
+
+## Graceful guest shutdown
+
+The cloud-init templates install QEMU Guest Agent and set the logind inhibitor delay to 180 seconds. The kubeadm init configuration publishes a kubelet configuration with a 180-second shutdown window, including 30 seconds for critical pods. New workers inherit it from the control plane through kubeadm join. An existing control plane may still publish older values, so verify the live `kube-system/kubelet-config` ConfigMap before attaching new workers.
+
+See the [host scheduling runbook](../ops/host-schedule/README.md) for the pinned libvirt provider's guest-agent channel limitation and the post-provisioning checks.

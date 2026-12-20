@@ -273,6 +273,7 @@ resource "libvirt_domain" "control_plane" {
   type      = "kvm"
   running   = true
   autostart = true
+  features  = { acpi = true }
 
   os = {
     type         = "hvm"
@@ -369,6 +370,7 @@ resource "libvirt_domain" "worker" {
   type      = "kvm"
   running   = true
   autostart = true
+  features  = { acpi = true }
 
   os = {
     type         = "hvm"

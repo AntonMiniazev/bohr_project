@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+action="${1:-}"
+sleep_mode="${2:-}"
+
+case "${action}:${sleep_mode}" in
+  post:suspend|post:hibernate|post:hybrid-sleep|post:suspend-then-hibernate)
+    logger -t ampere-window-resume "Resume detected after ${sleep_mode}; triggering cluster start"
+    /usr/bin/systemctl start --no-block ampere-window-start.service
+    ;;
+esac

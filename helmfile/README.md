@@ -8,6 +8,14 @@ Guide
   - [Detailed description of deployed infrastructure](#detailed-description-of-deployed-infrastructure)
   - [Steps of deployment](#steps-of-deployment)
 
+## Release map and monitoring
+
+Browse the [generated release map](RELEASES.md) for release names, domains, charts, and dependency order. Related releases share an operator-facing directory, such as `services/catalog/lakekeeper/` and `services/orchestration/airflow/`. Add a `domain` label to new releases and declare ordering via `needs`. Run `python helmfile/inventory.py` from the repository root to refresh the map and inventory. CI checks both outputs.
+
+Open **Platform deployments** in Grafana for Helm status and revision, workload availability, and CDC task health. The dashboard uses the existing kube-state-metrics and Prometheus. Alertmanager delivery is disabled in the current Helmfile values.
+
+The PostgreSQL CDC path uses the Strimzi-managed Kafka Connect worker, Debezium, and Apicurio Registry. Kafka keys and non-null values use Avro with a magic byte followed by a four-byte Registry global ID. Kafbat provides interactive inspection. See [host scheduling](../ops/host-schedule/README.md) for the suspend and resume sequence.
+
 ## Prerequisites
 
 Required tools

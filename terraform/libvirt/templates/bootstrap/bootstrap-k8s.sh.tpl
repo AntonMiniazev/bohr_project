@@ -26,7 +26,7 @@
           sleep 10
         done
       # Containers
-        DEBIAN_FRONTEND=noninteractive apt-get install -y conntrack containerd kubelet kubeadm kubectl
+        DEBIAN_FRONTEND=noninteractive apt-get install -y conntrack containerd kubelet kubeadm kubectl qemu-guest-agent
   
         echo "[DIAG] Configuring containerd for Kubernetes"
 
@@ -48,6 +48,9 @@
           echo "[DIAG - FATAL] containerd did not become active"
           exit 1
         fi
+        # Refresh the logind delay before kubelet takes its shutdown inhibitor.
+        systemctl restart systemd-logind.service
+
         # kubelet kubeadm kubectl
         DEBIAN_FRONTEND=noninteractive apt-get install -y kubelet kubeadm kubectl
         echo "[DIAG] Enabling kubelet"
