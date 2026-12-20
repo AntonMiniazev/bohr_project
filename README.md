@@ -4,8 +4,7 @@ This repository provisions a KVM/libvirt VM fleet and an Iceberg data platform o
 ## Repository layout
 - [`terraform/`](terraform/) VM provisioning with libvirt, Cloud-Init, and kubeadm.
 - [`helmfile/`](helmfile/) Helmfile releases and service charts for cluster workloads.
-- [`custom_images/`](custom_images/) Dockerfiles for custom images published to a registry.
-- [`docker/ampere-flight-sql/`](docker/ampere-flight-sql/) Go Flight SQL server and image build source.
+- [`docker/`](docker/) Platform image build contexts and Go Flight SQL source.
 - [`docs/`](docs/) C4-style architecture docs and diagrams.
   - [System Context diagram](docs/images/Context.svg)
   - [Internal Cluster Containers diagram](docs/images/Internal-Cluster-Containers.svg)

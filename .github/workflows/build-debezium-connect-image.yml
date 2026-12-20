@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - custom_images/debezium-connect/**
+      - docker/debezium-connect/**
       - .github/workflows/build-debezium-connect-image.yml
   workflow_dispatch:
 
@@ -25,7 +25,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: custom_images/debezium-connect
+          context: docker/debezium-connect
           push: true
           platforms: linux/amd64
           tags: ghcr.io/antonminiazev/ampere-debezium-connect:v0.2.0
