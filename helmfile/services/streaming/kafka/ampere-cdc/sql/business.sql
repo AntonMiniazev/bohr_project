@@ -31,7 +31,7 @@ ALTER TABLE ampere_source.delivery_tracking REPLICA IDENTITY FULL;
 ALTER TABLE ampere_source.products REPLICA IDENTITY FULL;
 ALTER TABLE ampere_source.costing REPLICA IDENTITY FULL;
 ALTER TABLE ampere_source.clients REPLICA IDENTITY FULL;
-ALTER TABLE ampere_source.delivery_resource REPLICA IDENTITY FULL;  
+ALTER TABLE ampere_source.delivery_resource REPLICA IDENTITY FULL;
 ALTER PUBLICATION ampere_source_cdc SET TABLE ampere_source.orders,
   ampere_source.order_product,
   ampere_source.order_status_history,

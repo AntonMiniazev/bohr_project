@@ -16,6 +16,12 @@ package_update: false
 package_upgrade: false
 
 write_files:
+  - path: /etc/systemd/logind.conf.d/zz-ampere-shutdown.conf
+    permissions: '0644'
+    content: |
+      [Login]
+      InhibitDelayMaxSec=180
+
 
   - path: /etc/containerd/certs.d/docker.io/hosts.toml
     permissions: '0644'

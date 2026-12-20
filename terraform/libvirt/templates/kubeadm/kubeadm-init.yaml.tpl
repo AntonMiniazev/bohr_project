@@ -37,3 +37,8 @@ scheduler:
   extraArgs:
     - name: "bind-address"
       value: "0.0.0.0"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+shutdownGracePeriod: 180s
+shutdownGracePeriodCriticalPods: 30s

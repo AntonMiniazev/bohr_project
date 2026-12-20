@@ -24,6 +24,12 @@ package_update: false
 package_upgrade: false
 
 write_files:
+  - path: /etc/systemd/logind.conf.d/zz-ampere-shutdown.conf
+    permissions: '0644'
+    content: |
+      [Login]
+      InhibitDelayMaxSec=180
+
 
   - path: /etc/containerd/certs.d/docker.io/hosts.toml
     permissions: '0644'
@@ -127,7 +133,8 @@ runcmd:
   - curl -fsSL https://pkgs.k8s.io/core:/stable:/${packages.kubernetes.repo_version}/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
   - echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/${packages.kubernetes.repo_version}/deb/ /' | tee /etc/apt/sources.list.d/kubernetes.list
   - apt-get update
-  - apt-get install -y kubelet kubeadm kubectl containerd conntrack
+  - apt-get install -y kubelet kubeadm kubectl containerd conntrack qemu-guest-agent
+  - systemctl restart systemd-logind.service
   - systemctl daemon-reexec
   - systemctl enable containerd
   - mkdir -p /etc/containerd

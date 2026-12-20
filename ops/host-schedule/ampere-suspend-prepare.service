@@ -1,0 +1,7 @@
+[Unit]
+Description=Gracefully stop Ampere cluster before system suspend
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ampere-window-stop.sh
+TimeoutStartSec=40min
