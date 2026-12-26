@@ -223,7 +223,25 @@ def cycle(db):
         end, key = ingest(db, path)
         st = path.stat()
         if end < st.st_size and time.time() - st.st_mtime > 60:
-            stalled = True
+            active = db.execute("SELECT monitoring.active_log()").fetchone()[0]
+            if not active or path.name >= Path(active).name or path.stat() != st:
+                stalled = True
+            else:
+                # A closed log can end mid-record after shutdown. Record the
+                # rejected tail and checkpoint it so later logs can be read.
+                with db.transaction():
+                    db.execute(
+                        """UPDATE monitoring.import_health SET
+                           rejected_records=rejected_records+1,gap_detected_at=now()"""
+                    )
+                    db.execute(
+                        """INSERT INTO monitoring.import_state(file_id,byte_offset)
+                           VALUES (%s,%s) ON CONFLICT (file_id) DO UPDATE SET
+                           byte_offset=excluded.byte_offset,updated_at=now()""",
+                        (key, st.st_size),
+                    )
+                print("Rejected incomplete record at end of closed PostgreSQL log", flush=True)
+                continue
         if end == st.st_size and (pressure or time.time() - st.st_mtime > 86400):
             active = db.execute("SELECT monitoring.active_log()").fetchone()[0]
             # A timestamped filename can be reused by a second rotation in

@@ -63,10 +63,12 @@ Services and roles
 - [MinIO](services/storage/minio) (custom chart): S3-compatible object storage.
 - [Airflow](https://airflow.apache.org/docs/helm-chart/1.18.0/) (apache-airflow chart): orchestration for pipelines and DAG execution.
 - [KEDA](https://github.com/kedacore/charts) (kedacore chart): event-driven autoscaling for Airflow workers.
-- [Spark Connect](services/compute/spark/connect) (custom chart): Spark Connect endpoint for remote notebooks/clients.
+- [Spark Connect](services/compute/spark/connect) (custom chart): On-demand Spark Connect endpoint for remote notebooks and clients, with zero replicas by default. The Ivy cache bootstrap Job downloads its pinned JARs before Spark Connect starts. The server mounts the cache read only.
 - [Lakekeeper](services/catalog/lakekeeper/server) (official chart): Iceberg REST catalog and web UI, backed by PostgreSQL and MinIO.
 - [Ampere Flight SQL](services/serving/ampere-flight-sql) (custom chart): read-only DuckDB query service over standard Arrow Flight SQL. It attaches Lakekeeper Gold and is reachable from Curie through Tailscale on TCP 8815.
 - [Airflow DAG source](services/orchestration/airflow/dags-source) (custom chart): publishes the complete `main` branch DAG tree every 60 seconds.
+
+The `terminal-pod-cleanup` CronJob in `monitoring` checks every 15 minutes for old terminal pods in the configured namespaces. It removes completed ReplicaSet pods and ReplicaSet pods failed by node shutdown once their ReplicaSet has all desired replicas Ready. CronJob history limits and Job TTLs govern Job pods.
 
 Versions (current defaults)
 - cert-manager chart `1.21.1`: [`helmfile.yaml`](helmfile.yaml)

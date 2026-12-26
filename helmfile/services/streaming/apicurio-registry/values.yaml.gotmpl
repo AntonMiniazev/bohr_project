@@ -2,3 +2,8 @@ node: {{ .Environment.Values.cdc.node | quote }}
 storageClass: {{ .Environment.Values.global.storageClass | quote }}
 issuer: {{ .Environment.Values.gateway.tls.caIssuerName | quote }}
 store: {{ .Environment.Values.externalSecrets.storeName | quote }}
+
+gateway:
+  name: {{ .Environment.Values.gateway.name | quote }}
+  namespace: {{ .Environment.Values.gateway.namespace | quote }}
+  host: {{ .Environment.Values.gateway.hosts.apicurio | default "" | quote }}

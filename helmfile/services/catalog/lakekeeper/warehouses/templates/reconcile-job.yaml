@@ -49,8 +49,7 @@ spec:
                   "aws-secret-access-key": os.environ["MINIO_SECRET_KEY"],
               }
 
-              for name in os.environ["WAREHOUSE_NAMES"].split(","):
-                  bucket = "ampere-iceberg-" + name
+              for name, bucket in json.loads(os.environ["WAREHOUSE_BUCKETS"]).items():
                   existing = current.get(name)
                   if existing is None:
                       profile = {
@@ -101,8 +100,8 @@ spec:
               value: {{ .Values.minioEndpoint | quote }}
             - name: MINIO_STS_ENDPOINT
               value: {{ .Values.minioStsEndpoint | quote }}
-            - name: WAREHOUSE_NAMES
-              value: {{ .Values.warehouseNames | quote }}
+            - name: WAREHOUSE_BUCKETS
+              value: {{ required "Lakekeeper warehouse bucket mappings are required" .Values.warehouses | toJson | quote }}
             - name: OAUTH_URL
               value: {{ .Values.oauthUrl | quote }}
             - name: OAUTH_SCOPE

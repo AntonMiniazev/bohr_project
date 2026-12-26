@@ -1,0 +1,11 @@
+image:
+  repository: {{ .Environment.Values.postgresql.image.repository | quote }}
+  tag: {{ .Environment.Values.postgresql.image.tag | quote }}
+
+postgresql:
+  host: {{ .Environment.Values.postgresql.host | quote }}
+  namespace: {{ .Environment.Values.global.namespace | quote }}
+
+node: {{ .Environment.Values.monitoring.node | quote }}
+
+secretStoreName: azure-kv-tailscale

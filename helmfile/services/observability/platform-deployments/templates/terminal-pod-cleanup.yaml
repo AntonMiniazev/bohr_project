@@ -1,0 +1,84 @@
+{{- $name := "terminal-pod-cleanup" }}
+{{- $namespaces := list "ampere" "external-secrets" "local-path-storage" .Release.Namespace "tailscale" | uniq }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  terminal-pods.py: |
+{{ .Files.Get "cleanup/terminal-pods.py" | indent 4 }}
+{{- range $namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ . }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 600
+      activeDeadlineSeconds: 120
+      backoffLimit: 0
+      template:
+        spec:
+          serviceAccountName: {{ $name }}
+          restartPolicy: Never
+          containers:
+            - name: cleanup
+              image: python:3.12-alpine
+              command: [python, -B, /app/terminal-pods.py]
+              env:
+                - name: CLEANUP_NAMESPACES
+                  value: {{ join " " $namespaces | quote }}
+              resources:
+                requests: {cpu: 10m, memory: 24Mi}
+                limits: {cpu: 100m, memory: 64Mi}
+              securityContext:
+                runAsUser: 10001
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: script, mountPath: /app, readOnly: true}
+          volumes:
+            - name: script
+              configMap:
+                name: {{ $name }}

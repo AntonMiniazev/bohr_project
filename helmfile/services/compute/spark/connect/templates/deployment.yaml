@@ -10,7 +10,7 @@ metadata:
   labels:
     app: spark-connect
 spec:
-  replicas: 1
+  replicas: {{ .Values.sparkConnect.replicas | default 0 }}
   selector:
     matchLabels:
       app: spark-connect
@@ -52,21 +52,28 @@ spec:
             - -c
             - |
               set -euo pipefail
+              ivy_cache={{ .Values.sparkConnect.ivy.mountPath | quote }}
+              spark_jars=""
+              for file in hadoop-aws-3.4.1.jar bundle-2.35.4.jar iceberg-spark-runtime-4.1_2.13-1.12.0.jar; do
+                jar="$ivy_cache/$file"
+                if [[ ! -s "$jar" ]]; then
+                  echo "Missing Spark dependency in Ivy cache: $jar" >&2
+                  exit 1
+                fi
+                spark_jars="${spark_jars:+$spark_jars,}local://$jar"
+              done
               {{- if $kafka }}
-              kafka_jars=""
-              # Pin the dependencies missing from the Spark 4.1.1 base image.
-              mkdir -p /tmp/ampere-kafka-jars
-              while read -r artifact sha; do
-                jar="/tmp/ampere-kafka-jars/${artifact##*/}"
-                curl -fsSL --retry 3 --max-time 60 "https://repo.maven.apache.org/maven2/$artifact" -o "$jar"
+              # Verify the pinned Spark and Kafka dependencies before loading them.
+              while read -r file sha; do
+                jar="$ivy_cache/$file"
                 printf '%s  %s\n' "$sha" "$jar" | sha256sum -c -
-                kafka_jars="${kafka_jars:+$kafka_jars,}local://$jar"
+                spark_jars="${spark_jars:+$spark_jars,}local://$jar"
               done <<'KAFKA_JARS'
-              org/apache/spark/spark-avro_2.13/4.1.1/spark-avro_2.13-4.1.1.jar 6a19d90bc3b6e88d8db0fa36a19273aa10fea2dbd7a62bb60e4cedd73051b32d
-              org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.1/spark-sql-kafka-0-10_2.13-4.1.1.jar 9c1ce986f548e6b1dcb0e2dfe2f253a0bc58f2232a32a0c9c6c674dd25a8570c
-              org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.1/spark-token-provider-kafka-0-10_2.13-4.1.1.jar e510adc37b03d01d0a190d0dab472b5538e05eaa77454f7e9477156d7a6820ae
-              org/apache/kafka/kafka-clients/3.9.1/kafka-clients-3.9.1.jar 7568b998572d256f0b7bc0afdc1b7a2588b8b08415c62ce314c864a6851ae9d9
-              org/apache/commons/commons-pool2/2.12.1/commons-pool2-2.12.1.jar 5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef
+              spark-avro_2.13-4.1.1.jar 6a19d90bc3b6e88d8db0fa36a19273aa10fea2dbd7a62bb60e4cedd73051b32d
+              spark-sql-kafka-0-10_2.13-4.1.1.jar 9c1ce986f548e6b1dcb0e2dfe2f253a0bc58f2232a32a0c9c6c674dd25a8570c
+              spark-token-provider-kafka-0-10_2.13-4.1.1.jar e510adc37b03d01d0a190d0dab472b5538e05eaa77454f7e9477156d7a6820ae
+              kafka-clients-3.9.1.jar 7568b998572d256f0b7bc0afdc1b7a2588b8b08415c62ce314c864a6851ae9d9
+              commons-pool2-2.12.1.jar 5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef
               KAFKA_JARS
               # Kafka's Java PEM keystore needs the PKCS#8 key and certificate in one file.
               (umask 077; mkdir -p /dev/shm/ampere-kafka
@@ -125,15 +132,7 @@ spec:
               spark.hadoop.fs.s3.bucket.{{ . }}.secret.key ${MINIO_SECRET_KEY}
               {{- end }}
               spark.hadoop.fs.AbstractFileSystem.s3.impl org.apache.hadoop.fs.s3a.S3A
-              {{ if .Values.sparkConnect.ivy.enabled }}
-              spark.jars                         local:///opt/spark/ivy/hadoop-aws-3.4.1.jar,local:///opt/spark/ivy/bundle-2.35.4.jar,local:///opt/spark/ivy/iceberg-spark-runtime-4.1_2.13-1.12.0.jar{{ if $kafka }},${kafka_jars}{{ end }}
-              spark.jars.ivy                     {{ .Values.sparkConnect.ivy.mountPath }}
-              {{ else }}
-              spark.jars.packages                org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0,org.apache.hadoop:hadoop-aws:3.4.1,software.amazon.awssdk:bundle:2.35.4
-              {{- if $kafka }}
-              spark.jars                         ${kafka_jars}
-              {{- end }}
-              {{ end }}
+              spark.jars                         ${spark_jars}
               EOF
               exec /opt/spark/sbin/start-connect-server.sh
           resources:
@@ -141,19 +140,15 @@ spec:
           readinessProbe:
             tcpSocket: {port: grpc}
             periodSeconds: 5
-          {{- if or $kafka .Values.sparkConnect.ivy.enabled }}
           volumeMounts:
           {{- if $kafka }}
             - name: kafka-tls
               mountPath: /var/run/ampere-kafka
               readOnly: true
           {{- end }}
-          {{- if .Values.sparkConnect.ivy.enabled }}
             - name: ivy-cache
-              mountPath: {{ .Values.sparkConnect.ivy.mountPath }}
-          {{- end }}
-          {{- end }}
-      {{- if or $kafka .Values.sparkConnect.ivy.enabled }}
+              mountPath: {{ .Values.sparkConnect.ivy.mountPath | quote }}
+              readOnly: true
       volumes:
         {{- if $kafka }}
         - name: kafka-tls
@@ -170,10 +165,7 @@ spec:
                   items:
                     - {key: ca.crt, path: ca.crt}
         {{- end }}
-        {{- if .Values.sparkConnect.ivy.enabled }}
         - name: ivy-cache
           persistentVolumeClaim:
-            claimName: ivy-cache
-        {{- end }}
-      {{- end }}
+            claimName: {{ .Values.sparkConnect.ivy.claimName | quote }}
 {{- end }}

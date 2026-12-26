@@ -70,8 +70,8 @@ workers:
   env:
     - name: AIRFLOW__CORE__HOSTNAME_CALLABLE
       value: airflow.utils.net.get_host_ip_address
-  # Let Kubernetes choose among nodes 1–3 based on each node's allocatable
-  # resources and the worker Pod's requests. KEDA controls replica count only.
+  # Keep node1 CPU available for PostgreSQL when the cluster resumes.
+  # KEDA controls replica count. Kubernetes places workers on nodes 2 and 3.
   affinity:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
@@ -80,7 +80,6 @@ workers:
               - key: kubernetes.io/hostname
                 operator: In
                 values:
-                  - ampere-k8s-node1
                   - ampere-k8s-node2
                   - ampere-k8s-node3
     podAntiAffinity:

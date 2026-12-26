@@ -20,6 +20,7 @@ hosts:
   {{- if and $kafbat.enabled $kafbat.host }}
   kafbat: {{ $kafbat.host | quote }}
   {{- end }}
+  apicurio: {{ .Environment.Values.gateway.hosts.apicurio | default "" | quote }}
 tls:
   caIssuerName: {{ .Environment.Values.gateway.tls.caIssuerName }}
   caSecretName: {{ .Environment.Values.gateway.tls.caSecretName }}

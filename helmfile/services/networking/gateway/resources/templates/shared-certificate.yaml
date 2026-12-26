@@ -12,6 +12,9 @@ spec:
     - {{ .Values.hosts.grafana | quote }}
     - {{ .Values.hosts.sparkconnect | quote }}
     - {{ .Values.hosts.lakekeeper | quote }}
+{{- with .Values.hosts.apicurio }}
+    - {{ . | quote }}
+{{- end }}
 {{- with .Values.hosts.debezium }}
     - {{ . | quote }}
 {{- end }}

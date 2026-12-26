@@ -28,7 +28,7 @@ spec:
     {{- fail "Avro requires PostgreSQL 18" }}
     {{- end }}
     decimal.handling.mode: precise
-    time.precision.mode: adaptive
+    time.precision.mode: "connect"
     schema.name.adjustment.mode: avro
     tombstones.on.delete: true
     errors.tolerance: none
