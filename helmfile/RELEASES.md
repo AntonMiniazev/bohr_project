@@ -23,6 +23,7 @@ flowchart LR
     subgraph observability
         kube-prometheus-stack["kube-prometheus-stack"]
         platform-deployments["platform-deployments"]
+        postgresql-history-cleanup["postgresql-history-cleanup"]
     end
     subgraph orchestration
         airflow["airflow"]
@@ -86,6 +87,9 @@ flowchart LR
     minio --> spark-connect
     ingress-resources --> kube-prometheus-stack
     kube-prometheus-stack --> platform-deployments
+    postgresql --> postgresql-history-cleanup
+    kube-prometheus-stack --> postgresql-history-cleanup
+    tailscale-operator-secrets --> postgresql-history-cleanup
     tailscale-operator-secrets --> tailscale-operator
     external-secrets --> tailscale-operator-secrets
 ```
@@ -104,6 +108,7 @@ flowchart LR
 | networking | tailscale-operator-secrets | tailscale | 2 | [services/networking/tailscale/operator-secrets](./services/networking/tailscale/operator-secrets) |
 | observability | kube-prometheus-stack | monitoring | 3 | prometheus-community/kube-prometheus-stack 80.6.0 |
 | observability | platform-deployments | monitoring | 4 | [services/observability/platform-deployments](./services/observability/platform-deployments) |
+| observability | postgresql-history-cleanup | monitoring | 4 | [services/observability/postgresql-history-cleanup](./services/observability/postgresql-history-cleanup) |
 | orchestration | airflow | ampere | 3 | apache-airflow/airflow 1.18.0 |
 | orchestration | airflow-dags-source | ampere | 2 | [services/orchestration/airflow/dags-source](./services/orchestration/airflow/dags-source) |
 | orchestration | airflow-spark-rbac | ampere | 1 | [services/orchestration/airflow/spark-rbac](./services/orchestration/airflow/spark-rbac) |

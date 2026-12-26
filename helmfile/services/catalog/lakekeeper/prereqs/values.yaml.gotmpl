@@ -5,7 +5,6 @@ minio:
   endpoint: {{ .Environment.Values.minio.server_url }}
   image: alpine:3.21
 buckets:
-  - ampere-iceberg-raw
-  - ampere-iceberg-bronze
-  - ampere-iceberg-silver
-  - ampere-iceberg-gold
+  {{- range values .Environment.Values.lakekeeper.warehouses | uniq | sortAlpha }}
+  - {{ . | quote }}
+  {{- end }}

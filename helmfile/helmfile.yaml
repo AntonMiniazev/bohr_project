@@ -414,3 +414,18 @@ releases:
       app: platform-deployments
     needs:
       - "{{ .Environment.Values.monitoring.namespace }}/kube-prometheus-stack"
+
+  - name: postgresql-history-cleanup
+    chart: ./services/observability/postgresql-history-cleanup
+    namespace: "{{ .Environment.Values.monitoring.namespace }}"
+    createNamespace: true
+    labels:
+      domain: observability
+      app: postgresql-history-cleanup
+      tier: maintenance
+    values:
+      - services/observability/postgresql-history-cleanup/values.yaml.gotmpl
+    needs:
+      - "{{ .Environment.Values.monitoring.namespace }}/kube-prometheus-stack"
+      - "{{ .Environment.Values.global.namespace }}/postgresql"
+      - tailscale/tailscale-operator-secrets

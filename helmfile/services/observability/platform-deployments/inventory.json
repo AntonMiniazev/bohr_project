@@ -120,6 +120,11 @@
     "label_name": "platform-deployments"
   },
   {
+    "domain": "observability",
+    "namespace": "monitoring",
+    "label_name": "postgresql-history-cleanup"
+  },
+  {
     "domain": "compute",
     "namespace": "spark-operator",
     "label_name": "spark-operator"

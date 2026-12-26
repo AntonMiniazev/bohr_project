@@ -1,0 +1,5 @@
+apiVersion: v2
+name: postgresql-history-cleanup
+description: PostgreSQL query history cleanup job
+type: application
+version: 0.1.0

@@ -1,0 +1,78 @@
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: postgresql-history
+spec:
+  secretStoreRef:
+    name: {{ .Values.secretStoreName }}
+    kind: ClusterSecretStore
+  target:
+    name: postgresql-history
+    creationPolicy: Owner
+  data:
+    - secretKey: PGPASSWORD
+      remoteRef:
+        key: ampere-query-history-importer-password
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgresql-history-cleanup
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 120
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: postgresql-history-cleanup
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: {{ .Values.node }}
+          containers:
+            - name: cleanup
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              command:
+                - psql
+                - -X
+                - -v
+                - ON_ERROR_STOP=1
+                - -c
+                - "SELECT monitoring.check_log_budget()"
+                - -c
+                - "SELECT monitoring.expire_history()"
+              env:
+                - name: PGHOST
+                  value: {{ printf "%s.%s.svc" .Values.postgresql.host .Values.postgresql.namespace | quote }}
+                - name: PGUSER
+                  value: query_history_importer
+                - name: PGDATABASE
+                  value: ampere_db
+                - name: PGCONNECT_TIMEOUT
+                  value: "10"
+                - name: PGOPTIONS
+                  value: "-c statement_timeout=30000 -c lock_timeout=3000"
+              envFrom:
+                - secretRef:
+                    name: postgresql-history
+              securityContext:
+                runAsUser: 999
+                runAsNonRoot: true
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 12Mi
+                limits:
+                  cpu: 100m
+                  memory: 48Mi
