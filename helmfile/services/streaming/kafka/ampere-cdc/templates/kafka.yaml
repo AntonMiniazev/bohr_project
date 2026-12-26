@@ -27,7 +27,7 @@ spec:
               - matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: [{{ required "CDC node is required" .Values.node | quote }}]
+                    values: [{{ required "CDC broker node is required" .Values.brokerNode | quote }}]
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: Kafka

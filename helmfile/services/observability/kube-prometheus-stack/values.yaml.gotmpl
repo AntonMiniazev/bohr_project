@@ -11,6 +11,9 @@ prometheusOperator:
 
 prometheus:
   prometheusSpec:
+    resources:
+      requests:
+        memory: 512Mi
     retention: 3d
     retentionSize: 7GB
     storageSpec:
@@ -25,6 +28,13 @@ prometheus:
       kubernetes.io/hostname: {{ .Environment.Values.monitoring.node }}
 
 grafana:
+  resources:
+    requests:
+      memory: 160Mi
+  sidecar:
+    resources:
+      requests:
+        memory: 240Mi
   # The node-local volume is already owned by Grafana's UID and GID.
   initChownData:
     enabled: false

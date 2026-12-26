@@ -59,7 +59,7 @@ spec:
               - matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: [{{ required "CDC node is required" .Values.node | quote }}]
+                    values: [{{ required "CDC Connect node is required" .Values.connectNode | quote }}]
   metricsConfig:
     type: jmxPrometheusExporter
     valueFrom:
