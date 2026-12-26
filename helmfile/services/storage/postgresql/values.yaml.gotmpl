@@ -1,7 +1,3 @@
-history:
-  enabled: {{ .Environment.Values.postgresql.historyEnabled | default false }}
-  collect: {{ .Environment.Values.postgresql.historyEnabled | default false }}
-
 fullnameOverride: {{ .Environment.Values.postgresql.host }}
 
 logicalReplication:
@@ -31,6 +27,7 @@ nodeSelector:
 resources:
   requests:
     cpu: "750m"
+    memory: "768Mi"
 
 tls:
   enabled: {{ .Environment.Values.postgresql.tls.enabled | default false }}

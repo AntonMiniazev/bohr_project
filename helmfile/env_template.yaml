@@ -21,6 +21,9 @@ cdc:
   bootstrapResetEnabled: false
   enabled: false
   node: CDC_NODE
+  brokerNode: CDC_BROKER_NODE
+  connectNode: CDC_CONNECT_NODE
+  registryNode: CDC_REGISTRY_NODE
   captureEnabled: false
   configurePostgresql: false
   maxSlotWalKeepSize: ""
@@ -152,7 +155,6 @@ minio:
   repo: ghcr.io/antonminiazev/bohr-minio
 
 postgresql:
-  historyEnabled: false
   restoredClaim: ""
   host: postgres-service
   port: 5432

@@ -834,18 +834,6 @@
           "instant": false,
           "range": true,
           "editorMode": "code"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "C",
-          "expr": "max(bohr_history_buffer_bytes{namespace=\"ampere\"})",
-          "legendFormat": "JSON buffer",
-          "instant": false,
-          "range": true,
-          "editorMode": "code"
         }
       ],
       "fieldConfig": {
@@ -1192,18 +1180,6 @@
           "refId": "B",
           "expr": "100 * sum(kafka_partition_log_bytes{namespace=\"ampere\",pod=\"ampere-cdc-single-0\"}) / max(kube_persistentvolumeclaim_resource_requests_storage_bytes{namespace=\"ampere\",persistentvolumeclaim=\"data-ampere-cdc-single-0\"})",
           "legendFormat": "Kafka logs",
-          "instant": false,
-          "range": true,
-          "editorMode": "code"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "C",
-          "expr": "100 * max(bohr_history_buffer_bytes{namespace=\"ampere\"}) / max(kube_persistentvolumeclaim_resource_requests_storage_bytes{namespace=\"ampere\",persistentvolumeclaim=\"postgresql-history-buffer\"})",
-          "legendFormat": "JSON buffer",
           "instant": false,
           "range": true,
           "editorMode": "code"

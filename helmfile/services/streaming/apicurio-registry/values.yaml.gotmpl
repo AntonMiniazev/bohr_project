@@ -1,4 +1,4 @@
-node: {{ .Environment.Values.cdc.node | quote }}
+node: {{ .Environment.Values.cdc.registryNode | quote }}
 storageClass: {{ .Environment.Values.global.storageClass | quote }}
 issuer: {{ .Environment.Values.gateway.tls.caIssuerName | quote }}
 store: {{ .Environment.Values.externalSecrets.storeName | quote }}

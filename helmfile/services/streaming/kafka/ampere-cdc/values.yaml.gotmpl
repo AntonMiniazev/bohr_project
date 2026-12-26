@@ -1,4 +1,6 @@
 node: {{ .Environment.Values.cdc.node | quote }}
+brokerNode: {{ .Environment.Values.cdc.brokerNode | quote }}
+connectNode: {{ .Environment.Values.cdc.connectNode | quote }}
 captureEnabled: {{ .Environment.Values.cdc.captureEnabled | default false }}
 bootstrapResetEnabled: {{ .Environment.Values.cdc.bootstrapResetEnabled | default false }}
 connectHost: {{ .Environment.Values.cdc.connectHost | default "" | quote }}
