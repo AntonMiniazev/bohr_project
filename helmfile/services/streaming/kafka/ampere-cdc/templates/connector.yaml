@@ -10,6 +10,7 @@ spec:
   tasksMax: 1
   state: {{ .Values.connectorState | default "running" }}
   config:
+    producer.override.compression.type: "zstd"
     database.hostname: {{ required "CDC PostgreSQL host is required" $.Values.postgresqlHost | quote }}
     database.port: {{ $.Values.postgresqlPort }}
     database.dbname: {{ required "CDC PostgreSQL database is required" $.Values.postgresqlDatabase | quote }}
