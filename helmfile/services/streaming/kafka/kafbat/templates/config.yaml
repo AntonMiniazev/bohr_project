@@ -32,6 +32,9 @@ data:
           password: ${KAFBAT_LOGIN_PASSWORD}
     server:
       forward-headers-strategy: framework
+      reactive:
+        session:
+          timeout: 8h
 ---
 apiVersion: v1
 kind: ConfigMap
