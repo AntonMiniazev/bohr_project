@@ -68,8 +68,6 @@ Services and roles
 - [Ampere Flight SQL](services/serving/ampere-flight-sql) (custom chart): read-only DuckDB query service over standard Arrow Flight SQL. It attaches Lakekeeper Gold and is reachable from Curie through Tailscale on TCP 8815.
 - [Airflow DAG source](services/orchestration/airflow/dags-source) (custom chart): publishes the complete `main` branch DAG tree every 60 seconds.
 
-The `terminal-pod-cleanup` CronJob in `monitoring` checks every 15 minutes for old terminal pods in the configured namespaces. It removes completed ReplicaSet pods and ReplicaSet pods failed by node shutdown once their ReplicaSet has all desired replicas Ready. CronJob history limits and Job TTLs govern Job pods.
-
 Versions (current defaults)
 - cert-manager chart `1.21.1`: [`helmfile.yaml`](helmfile.yaml)
 - External Secrets chart `0.10.5`: [`helmfile.yaml`](helmfile.yaml)
