@@ -55,7 +55,7 @@ Services and roles
 - External Secrets resources (external-secrets chart): SecretStore and ExternalSecret manifests for Key Vault-backed secrets.
 - [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack) (prometheus-community chart): Prometheus metrics collection with Grafana dashboards.
 - [Spark Operator](https://github.com/kubeflow/spark-operator) (spark-operator chart): runs SparkApplication workloads for ETL and batch processing.
-- [Ivy cache](services/storage/ivy-cache) (custom chart): shared PVC for Spark JAR dependencies, mountable by Spark driver/executor pods.
+- [Ivy cache](services/storage/ivy-cache) (custom chart): shared PVC for Spark JARs in `shared-jars/` and DuckDB extensions in `shared-duckdb-extensions/`. The [inventory](services/storage/ivy-cache/ivy_cache_inventory.yaml) records object paths and consumers.
 - [Airflow Spark RBAC](services/orchestration/airflow/spark-rbac) (custom chart): grants the Airflow worker service account permissions to create SparkApplication CRs.
 - [Gateway resources](services/networking/gateway/resources) (custom chart): shared Gateway listeners, local CA certificates, and internal TLS configuration.
 - [Gateway routes](services/networking/gateway/routes) (custom chart): HTTPRoutes for Airflow, MinIO, Grafana, and Lakekeeper, plus the Spark Connect GRPCRoute.
@@ -65,7 +65,7 @@ Services and roles
 - [KEDA](https://github.com/kedacore/charts) (kedacore chart): event-driven autoscaling for Airflow workers.
 - [Spark Connect](services/compute/spark/connect) (custom chart): On-demand Spark Connect endpoint for remote notebooks and clients, with zero replicas by default. The Ivy cache bootstrap Job downloads its pinned JARs before Spark Connect starts. The server mounts the cache read only.
 - [Lakekeeper](services/catalog/lakekeeper/server) (official chart): Iceberg REST catalog and web UI, backed by PostgreSQL and MinIO.
-- [Ampere Flight SQL](services/serving/ampere-flight-sql) (custom chart): read-only DuckDB query service over standard Arrow Flight SQL. It attaches Lakekeeper Gold and is reachable from Curie through Tailscale on TCP 8815.
+- [Ampere Flight SQL](services/serving/ampere-flight-sql) (custom chart): read-only DuckDB query service over standard Arrow Flight SQL. It attaches the Lakekeeper `ampere-gold` warehouse as `iceberg_gold`. Gold tables are available under `iceberg_gold.ampere_gold`. Curie reaches the service through Tailscale on TCP 8815.
 - [Airflow DAG source](services/orchestration/airflow/dags-source) (custom chart): publishes the complete `main` branch DAG tree every 60 seconds.
 
 Versions (current defaults)

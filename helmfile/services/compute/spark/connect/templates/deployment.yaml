@@ -1,7 +1,7 @@
 {{- if .Values.sparkConnect.enabled }}
 {{- $kafka := .Values.sparkConnect.kafkaEnabled }}
-{{- if and $kafka (or (ne .Values.sparkConnect.image.tag "4.1.1-python3") (not (hasPrefix "local[" .Values.sparkConnect.master))) }}
-{{- fail "Kafka jars and TLS mounts are configured for Spark 4.1.1 Scala 2.13 in local mode" }}
+{{- if and $kafka (or (ne .Values.sparkConnect.image.tag "4.1.4-python3") (not (hasPrefix "local[" .Values.sparkConnect.master))) }}
+{{- fail "Kafka jars and TLS mounts are configured for Spark 4.1.4 Scala 2.13 in local mode" }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -52,9 +52,9 @@ spec:
             - -c
             - |
               set -euo pipefail
-              ivy_cache={{ .Values.sparkConnect.ivy.mountPath | quote }}
+              ivy_cache={{ printf "%s/shared-jars" .Values.sparkConnect.ivy.mountPath | quote }}
               spark_jars=""
-              for file in hadoop-aws-3.4.1.jar bundle-2.35.4.jar iceberg-spark-runtime-4.1_2.13-1.12.0.jar; do
+              for file in hadoop-aws-3.4.2.jar bundle-2.29.52.jar iceberg-spark-runtime-4.1_2.13-1.12.0.jar; do
                 jar="$ivy_cache/$file"
                 if [[ ! -s "$jar" ]]; then
                   echo "Missing Spark dependency in Ivy cache: $jar" >&2
@@ -69,9 +69,9 @@ spec:
                 printf '%s  %s\n' "$sha" "$jar" | sha256sum -c -
                 spark_jars="${spark_jars:+$spark_jars,}local://$jar"
               done <<'KAFKA_JARS'
-              spark-avro_2.13-4.1.1.jar 6a19d90bc3b6e88d8db0fa36a19273aa10fea2dbd7a62bb60e4cedd73051b32d
-              spark-sql-kafka-0-10_2.13-4.1.1.jar 9c1ce986f548e6b1dcb0e2dfe2f253a0bc58f2232a32a0c9c6c674dd25a8570c
-              spark-token-provider-kafka-0-10_2.13-4.1.1.jar e510adc37b03d01d0a190d0dab472b5538e05eaa77454f7e9477156d7a6820ae
+              spark-avro_2.13-4.1.4.jar 696c36bed6eee622e411b6889d7a849f12332761685c3d2947ec7bd4f756cf8f
+              spark-sql-kafka-0-10_2.13-4.1.4.jar 94f9514f64b319aa31c3b2061bf2fb75700f82e14845fda71337a13696855710
+              spark-token-provider-kafka-0-10_2.13-4.1.4.jar b641257bf720279865206a9cd8d69691c8004bc18e653829c6e1aa1d748c6716
               kafka-clients-3.9.1.jar 7568b998572d256f0b7bc0afdc1b7a2588b8b08415c62ce314c864a6851ae9d9
               commons-pool2-2.12.1.jar 5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef
               KAFKA_JARS

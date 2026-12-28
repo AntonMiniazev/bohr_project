@@ -5,13 +5,13 @@
       "Sid": "GoldBucketRead",
       "Effect": "Allow",
       "Action": ["s3:GetBucketLocation", "s3:ListBucket"],
-      "Resource": "arn:aws:s3:::ampere-iceberg-gold"
+      "Resource": "arn:aws:s3:::ampere-gold"
     },
     {
       "Sid": "GoldObjectsRead",
       "Effect": "Allow",
       "Action": ["s3:GetObject"],
-      "Resource": "arn:aws:s3:::ampere-iceberg-gold/*"
+      "Resource": "arn:aws:s3:::ampere-gold/*"
     }
   ]
 }
