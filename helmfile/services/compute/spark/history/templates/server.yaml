@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-history
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: spark-history}
+  template:
+    metadata:
+      labels: {app: spark-history}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ampere-k8s-node2
+      automountServiceAccountToken: false
+      containers:
+        - name: history
+          image: {{ .Values.image | quote }}
+          command: ["/opt/spark/sbin/start-history-server.sh"]
+          env:
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+            - name: SPARK_DAEMON_MEMORY
+              value: 1g
+            - name: SPARK_DAEMON_CLASSPATH
+              value: /opt/spark/ivy/hadoop-aws-3.4.2.jar:/opt/spark/ivy/bundle-2.29.52.jar
+            - name: SPARK_HISTORY_OPTS
+              value: >-
+                -Dspark.history.ui.port=18080
+                -Dspark.ui.proxyRedirectUri={{ .Values.publicUrl }}
+                -Dspark.history.retainedApplications=3
+                -Dspark.history.fs.logDirectory=s3a://ampere-monitoring/spark-events/
+                -Dspark.history.fs.update.interval=30s
+                -Dspark.history.fs.cleaner.enabled=false
+                -Dspark.hadoop.fs.s3a.endpoint={{ .Values.endpoint }}
+                -Dspark.hadoop.fs.s3a.endpoint.region={{ .Values.region }}
+                -Dspark.hadoop.fs.s3a.path.style.access=true
+                -Dspark.hadoop.fs.s3a.impl=org.apache.hadoop.fs.s3a.S3AFileSystem
+                -Dspark.hadoop.fs.s3a.aws.credentials.provider=software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider
+          envFrom:
+            - secretRef:
+                name: spark-event-reader
+          ports:
+            - {name: http, containerPort: 18080}
+          readinessProbe:
+            httpGet: {port: http, path: /api/v1/applications}
+          resources:
+            requests: {cpu: 250m, memory: 1536Mi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: ivy-cache, mountPath: /opt/spark/ivy, subPath: shared-jars, readOnly: true}
+      volumes:
+        - name: ivy-cache
+          persistentVolumeClaim:
+            claimName: {{ .Values.claimName | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-history
+spec:
+  selector: {app: spark-history}
+  ports:
+    - {name: http, port: 18080, targetPort: http}

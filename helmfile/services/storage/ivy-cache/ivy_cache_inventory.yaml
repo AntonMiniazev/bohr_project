@@ -8,6 +8,7 @@ objects:
   - DAG ampere__raw__source_to_iceberg (ampere-raw:v1.2.18)
   - DAG ampere__housekeeping__iceberg_metadata__weekly (both tasks, ampere-raw:v1.2.16)
   - Deployment ampere/spark-connect (spark:4.1.4-python3)
+  - Deployment ampere/spark-history (spark:4.1.4-python3)
 - object: commons-pool2-2.12.1.jar
   path: shared-jars/
   usage:
@@ -19,6 +20,7 @@ objects:
   - DAG ampere__raw__source_to_iceberg (ampere-raw:v1.2.18)
   - DAG ampere__housekeeping__iceberg_metadata__weekly (both tasks, ampere-raw:v1.2.16)
   - Deployment ampere/spark-connect (spark:4.1.4-python3)
+  - Deployment ampere/spark-history (spark:4.1.4-python3)
 - object: iceberg-spark-runtime-4.1_2.13-1.12.0.jar
   path: shared-jars/
   usage:

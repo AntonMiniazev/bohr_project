@@ -10,6 +10,7 @@ sparkConnect:
     pullPolicy: {{ .Environment.Values.sparkConnect.image.pullPolicy }}
   service:
     port: {{ .Environment.Values.sparkConnect.service.port }}
+  uiUrl: {{ printf "https://%s" .Environment.Values.gateway.hosts.sparkConnectUi | quote }}
   tailscale:
     expose: {{ .Environment.Values.sparkConnect.tailscale.expose | default false }}
     hostname: {{ .Environment.Values.sparkConnect.tailscale.hostname | quote }}

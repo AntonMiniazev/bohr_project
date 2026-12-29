@@ -89,6 +89,7 @@ releases:
       - "{{ .Environment.Values.global.namespace }}/ingress-resources"
       - "{{ .Environment.Values.monitoring.namespace }}/kube-prometheus-stack"
       - "{{ .Environment.Values.global.namespace }}/spark-connect"
+      - "{{ .Environment.Values.global.namespace }}/spark-history"
       - "{{ .Environment.Values.global.namespace }}/minio"
       - "{{ .Environment.Values.global.namespace }}/airflow"
       - "{{ .Environment.Values.global.namespace }}/lakekeeper"
@@ -373,6 +374,20 @@ releases:
       - "{{ .Environment.Values.global.namespace }}/minio"
       - "{{ .Environment.Values.global.namespace }}/ingress-resources"
       - "{{ .Environment.Values.global.namespace }}/ampere-cdc"
+
+  - name: spark-history
+    chart: ./services/compute/spark/history
+    namespace: "{{ .Environment.Values.global.namespace }}"
+    labels:
+      domain: compute
+      app: spark-history
+      tier: data-processing
+    values:
+      - services/compute/spark/history/values.yaml.gotmpl
+    needs:
+      - "{{ .Environment.Values.global.namespace }}/ivy-cache"
+      - "{{ .Environment.Values.global.namespace }}/minio"
+      - "{{ .Environment.Values.global.namespace }}/external-secrets-resources"
 
   # Serving
   - name: ampere-flight-sql

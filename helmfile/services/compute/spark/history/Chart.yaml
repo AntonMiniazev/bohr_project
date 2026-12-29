@@ -1,0 +1,5 @@
+apiVersion: v2
+name: spark-history
+description: Spark History Server for Ampere event logs
+version: 0.1.0
+type: application

@@ -11,6 +11,8 @@ spec:
     - {{ .Values.hosts.minio | quote }}
     - {{ .Values.hosts.grafana | quote }}
     - {{ .Values.hosts.sparkconnect | quote }}
+    - {{ .Values.hosts.sparkHistory | quote }}
+    - {{ .Values.hosts.sparkConnectUi | quote }}
     - {{ .Values.hosts.lakekeeper | quote }}
 {{- with .Values.hosts.apicurio }}
     - {{ . | quote }}

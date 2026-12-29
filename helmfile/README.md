@@ -64,9 +64,13 @@ Services and roles
 - [Airflow](https://airflow.apache.org/docs/helm-chart/1.18.0/) (apache-airflow chart): orchestration for pipelines and DAG execution.
 - [KEDA](https://github.com/kedacore/charts) (kedacore chart): event-driven autoscaling for Airflow workers.
 - [Spark Connect](services/compute/spark/connect) (custom chart): On-demand Spark Connect endpoint for remote notebooks and clients, with zero replicas by default. The Ivy cache bootstrap Job downloads its pinned JARs before Spark Connect starts. The server mounts the cache read only.
+- [Spark History Server](services/compute/spark/history) runs on node2 and reads completed applications from `s3a://ampere-monitoring/spark-events/`. MinIO expires event logs after 30 days. The Spark runtime uses `spark-event-writer` to write logs, and History Server uses `spark-event-reader`. Both Secrets provide `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+
 - [Lakekeeper](services/catalog/lakekeeper/server) (official chart): Iceberg REST catalog and web UI, backed by PostgreSQL and MinIO.
 - [Ampere Flight SQL](services/serving/ampere-flight-sql) (custom chart): read-only DuckDB query service over standard Arrow Flight SQL. It attaches the Lakekeeper `ampere-gold` warehouse as `iceberg_gold`. Gold tables are available under `iceberg_gold.ampere_gold`. Curie reaches the service through Tailscale on TCP 8815.
 - [Airflow DAG source](services/orchestration/airflow/dags-source) (custom chart): publishes the complete `main` branch DAG tree every 60 seconds.
+
+The host forwards Spark traffic from `192.168.1.8` to a dedicated TLS listener. Connect uses `sc://sparkconnect.local:443/;use_ssl=true`. The live UI is at `https://spark-connect-ui.local` while Connect is running. Completed applications are available at `https://spark-history.local`.
 
 Versions (current defaults)
 - cert-manager chart `1.21.1`: [`helmfile.yaml`](helmfile.yaml)

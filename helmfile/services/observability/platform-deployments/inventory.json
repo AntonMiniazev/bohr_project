@@ -85,6 +85,11 @@
     "label_name": "spark-connect"
   },
   {
+    "domain": "compute",
+    "namespace": "ampere",
+    "label_name": "spark-history"
+  },
+  {
     "domain": "streaming",
     "namespace": "ampere",
     "label_name": "strimzi-kafka-operator"

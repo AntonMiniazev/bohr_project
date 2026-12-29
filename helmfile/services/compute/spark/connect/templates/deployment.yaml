@@ -22,6 +22,7 @@ spec:
         ampere.io/cdc-reader: spark
         {{- end }}
     spec:
+      terminationGracePeriodSeconds: 90
       nodeSelector:
         kubernetes.io/hostname: {{ .Values.sparkConnect.node }}
       containers:
@@ -31,6 +32,7 @@ spec:
           ports:
             - name: grpc
               containerPort: {{ .Values.sparkConnect.service.port }}
+            - {name: ui, containerPort: 4040}
           env:
             - name: SPARK_NO_DAEMONIZE
               value: "true"
@@ -47,6 +49,8 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.sparkConnect.minio.secretName }}
+            - secretRef:
+                name: spark-event-writer
           command:
             - bash
             - -c
@@ -86,7 +90,17 @@ spec:
               spark.connect.grpc.binding.port    {{ .Values.sparkConnect.service.port }}
               spark.connect.grpc.binding.address 0.0.0.0
               spark.driver.memory                4g
-              spark.ui.enabled                   false
+              spark.ui.enabled                   true
+              spark.ui.port                      4040
+              spark.ui.proxyRedirectUri          {{ .Values.sparkConnect.uiUrl }}
+              spark.eventLog.enabled             true
+              spark.eventLog.dir                 s3a://ampere-monitoring/spark-events/
+              spark.eventLog.compress            true
+              spark.eventLog.compression.codec   zstd
+              spark.eventLog.rolling.enabled      true
+              spark.eventLog.rolling.maxFileSize  128m
+              spark.hadoop.fs.s3a.bucket.ampere-monitoring.access.key ${AWS_ACCESS_KEY_ID}
+              spark.hadoop.fs.s3a.bucket.ampere-monitoring.secret.key ${AWS_SECRET_ACCESS_KEY}
               spark.sql.extensions               org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
               {{- range .Values.sparkConnect.lakekeeper.catalogs }}
               spark.sql.catalog.{{ .name }}           org.apache.iceberg.spark.SparkCatalog
@@ -134,7 +148,10 @@ spec:
               spark.hadoop.fs.AbstractFileSystem.s3.impl org.apache.hadoop.fs.s3a.S3A
               spark.jars                         ${spark_jars}
               EOF
-              exec /opt/spark/sbin/start-connect-server.sh
+              # Run the JVM as PID 1 so Kubernetes termination finalizes the event log.
+              exec /opt/spark/bin/spark-submit \
+                --class org.apache.spark.sql.connect.service.SparkConnectServer \
+                --name "Spark Connect server" spark-internal
           resources:
             {{- toYaml .Values.sparkConnect.resources | nindent 12 }}
           readinessProbe:

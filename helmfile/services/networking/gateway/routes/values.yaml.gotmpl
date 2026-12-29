@@ -33,3 +33,13 @@ routes:
     host: {{ .Environment.Values.gateway.hosts.lakekeeper }}
     service: lakekeeper
     port: 8181
+  sparkHistory:
+    namespace: {{ .Environment.Values.global.namespace }}
+    host: {{ .Environment.Values.gateway.hosts.sparkHistory }}
+    service: spark-history
+    port: 18080
+  sparkConnectUi:
+    namespace: {{ .Environment.Values.global.namespace }}
+    host: {{ .Environment.Values.gateway.hosts.sparkConnectUi }}
+    service: spark-connect-ui
+    port: 4040

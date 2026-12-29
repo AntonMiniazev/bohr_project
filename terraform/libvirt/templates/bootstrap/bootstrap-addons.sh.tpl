@@ -85,6 +85,7 @@
         --set operator.replicas=${packages.cilium.operator_replicas} \
         --set envoy.enabled=true \
         --set gatewayAPI.enabled=true \
+        --set gatewayAPI.enableAlpn=true \
         --set gatewayAPI.hostNetwork.enabled=true \
         --set gatewayAPI.hostNetwork.nodes.matchLabels.ampere-gateway=enabled
   
