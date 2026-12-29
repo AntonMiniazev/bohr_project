@@ -1,0 +1,10 @@
+{
+  "Rules": [
+    {
+      "ID": "spark-events-30-days",
+      "Status": "Enabled",
+      "Filter": {"Prefix": "spark-events/"},
+      "Expiration": {"Days": 30}
+    }
+  ]
+}

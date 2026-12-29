@@ -31,10 +31,10 @@ spec:
             - -c
             - |
               set -eu
-              mkdir -p {{ .Values.ivyCache.mountPath }}
+              mkdir -p {{ .Values.ivyCache.mountPath }}/shared-jars
               {{- range $url := .Values.ivyCache.bootstrap.urls }}
               echo "Downloading {{ $url }}"
-              target="{{ $.Values.ivyCache.mountPath }}/{{ base $url }}"
+              target="{{ $.Values.ivyCache.mountPath }}/shared-jars/{{ base $url }}"
               curl -fsSL "{{ $url }}" -o "$target.pending"
               mv -f "$target.pending" "$target"
               {{- end }}

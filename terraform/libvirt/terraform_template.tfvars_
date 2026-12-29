@@ -94,7 +94,7 @@ fleet = {
       cpu_mode = "host-passthrough"
     }
     "WORKER_NODE_2" = {
-      memory   = 5120
+      memory   = 7168
       vcpu     = 2
       disk_gb  = 100
       ip       = "192.168.11.102"

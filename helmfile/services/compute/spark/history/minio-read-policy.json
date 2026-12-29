@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketLocation"],
+      "Resource": ["arn:aws:s3:::ampere-monitoring"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::ampere-monitoring"],
+      "Condition": {"StringLike": {"s3:prefix": ["spark-events", "spark-events/*"]}}
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": ["arn:aws:s3:::ampere-monitoring/spark-events", "arn:aws:s3:::ampere-monitoring/spark-events/*"]
+    }
+  ]
+}

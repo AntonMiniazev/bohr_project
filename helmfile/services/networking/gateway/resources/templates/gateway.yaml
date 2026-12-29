@@ -24,3 +24,13 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: spark-https
+      protocol: HTTPS
+      port: 30445
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ .Values.tls.sharedSecret }}
+      allowedRoutes:
+        namespaces:
+          from: All

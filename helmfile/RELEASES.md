@@ -12,6 +12,7 @@ flowchart LR
     end
     subgraph compute
         spark-connect["spark-connect"]
+        spark-history["spark-history"]
         spark-operator["spark-operator"]
     end
     subgraph networking
@@ -54,6 +55,7 @@ flowchart LR
     lakekeeper --> gateway-routes
     minio --> gateway-routes
     spark-connect --> gateway-routes
+    spark-history --> gateway-routes
     kube-prometheus-stack --> gateway-routes
     airflow-dags-source --> airflow
     airflow-spark-rbac --> airflow
@@ -84,6 +86,9 @@ flowchart LR
     ingress-resources --> spark-connect
     ivy-cache --> spark-connect
     minio --> spark-connect
+    external-secrets-resources --> spark-history
+    ivy-cache --> spark-history
+    minio --> spark-history
     ingress-resources --> kube-prometheus-stack
     kube-prometheus-stack --> platform-deployments
     tailscale-operator-secrets --> tailscale-operator
@@ -97,6 +102,7 @@ flowchart LR
 | catalog | lakekeeper-prereqs | ampere | 2 | [services/catalog/lakekeeper/prereqs](./services/catalog/lakekeeper/prereqs) |
 | catalog | lakekeeper-warehouses | ampere | 5 | [services/catalog/lakekeeper/warehouses](./services/catalog/lakekeeper/warehouses) |
 | compute | spark-connect | ampere | 5 | [services/compute/spark/connect](./services/compute/spark/connect) |
+| compute | spark-history | ampere | 3 | [services/compute/spark/history](./services/compute/spark/history) |
 | compute | spark-operator | spark-operator | 1 | spark-operator/spark-operator 2.4.0 |
 | networking | gateway-routes | ampere-gateway | 6 | [services/networking/gateway/routes](./services/networking/gateway/routes) |
 | networking | ingress-resources | ampere | 2 | [services/networking/gateway/resources](./services/networking/gateway/resources) |

@@ -1,7 +1,7 @@
 {{- if .Values.sparkConnect.enabled }}
 {{- $kafka := .Values.sparkConnect.kafkaEnabled }}
-{{- if and $kafka (or (ne .Values.sparkConnect.image.tag "4.1.1-python3") (not (hasPrefix "local[" .Values.sparkConnect.master))) }}
-{{- fail "Kafka jars and TLS mounts are configured for Spark 4.1.1 Scala 2.13 in local mode" }}
+{{- if and $kafka (or (ne .Values.sparkConnect.image.tag "4.1.4-python3") (not (hasPrefix "local[" .Values.sparkConnect.master))) }}
+{{- fail "Kafka jars and TLS mounts are configured for Spark 4.1.4 Scala 2.13 in local mode" }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -22,6 +22,7 @@ spec:
         ampere.io/cdc-reader: spark
         {{- end }}
     spec:
+      terminationGracePeriodSeconds: 90
       nodeSelector:
         kubernetes.io/hostname: {{ .Values.sparkConnect.node }}
       containers:
@@ -31,6 +32,7 @@ spec:
           ports:
             - name: grpc
               containerPort: {{ .Values.sparkConnect.service.port }}
+            - {name: ui, containerPort: 4040}
           env:
             - name: SPARK_NO_DAEMONIZE
               value: "true"
@@ -47,14 +49,16 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.sparkConnect.minio.secretName }}
+            - secretRef:
+                name: spark-event-writer
           command:
             - bash
             - -c
             - |
               set -euo pipefail
-              ivy_cache={{ .Values.sparkConnect.ivy.mountPath | quote }}
+              ivy_cache={{ printf "%s/shared-jars" .Values.sparkConnect.ivy.mountPath | quote }}
               spark_jars=""
-              for file in hadoop-aws-3.4.1.jar bundle-2.35.4.jar iceberg-spark-runtime-4.1_2.13-1.12.0.jar; do
+              for file in hadoop-aws-3.4.2.jar bundle-2.29.52.jar iceberg-spark-runtime-4.1_2.13-1.12.0.jar; do
                 jar="$ivy_cache/$file"
                 if [[ ! -s "$jar" ]]; then
                   echo "Missing Spark dependency in Ivy cache: $jar" >&2
@@ -69,9 +73,9 @@ spec:
                 printf '%s  %s\n' "$sha" "$jar" | sha256sum -c -
                 spark_jars="${spark_jars:+$spark_jars,}local://$jar"
               done <<'KAFKA_JARS'
-              spark-avro_2.13-4.1.1.jar 6a19d90bc3b6e88d8db0fa36a19273aa10fea2dbd7a62bb60e4cedd73051b32d
-              spark-sql-kafka-0-10_2.13-4.1.1.jar 9c1ce986f548e6b1dcb0e2dfe2f253a0bc58f2232a32a0c9c6c674dd25a8570c
-              spark-token-provider-kafka-0-10_2.13-4.1.1.jar e510adc37b03d01d0a190d0dab472b5538e05eaa77454f7e9477156d7a6820ae
+              spark-avro_2.13-4.1.4.jar 696c36bed6eee622e411b6889d7a849f12332761685c3d2947ec7bd4f756cf8f
+              spark-sql-kafka-0-10_2.13-4.1.4.jar 94f9514f64b319aa31c3b2061bf2fb75700f82e14845fda71337a13696855710
+              spark-token-provider-kafka-0-10_2.13-4.1.4.jar b641257bf720279865206a9cd8d69691c8004bc18e653829c6e1aa1d748c6716
               kafka-clients-3.9.1.jar 7568b998572d256f0b7bc0afdc1b7a2588b8b08415c62ce314c864a6851ae9d9
               commons-pool2-2.12.1.jar 5273c8bc8c0dca2211175c0d27efbd7228efae99689aac001a8e1ef8e872e9ef
               KAFKA_JARS
@@ -86,7 +90,17 @@ spec:
               spark.connect.grpc.binding.port    {{ .Values.sparkConnect.service.port }}
               spark.connect.grpc.binding.address 0.0.0.0
               spark.driver.memory                4g
-              spark.ui.enabled                   false
+              spark.ui.enabled                   true
+              spark.ui.port                      4040
+              spark.ui.proxyRedirectUri          {{ .Values.sparkConnect.uiUrl }}
+              spark.eventLog.enabled             true
+              spark.eventLog.dir                 s3a://ampere-monitoring/spark-events/
+              spark.eventLog.compress            true
+              spark.eventLog.compression.codec   zstd
+              spark.eventLog.rolling.enabled      true
+              spark.eventLog.rolling.maxFileSize  128m
+              spark.hadoop.fs.s3a.bucket.ampere-monitoring.access.key ${AWS_ACCESS_KEY_ID}
+              spark.hadoop.fs.s3a.bucket.ampere-monitoring.secret.key ${AWS_SECRET_ACCESS_KEY}
               spark.sql.extensions               org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
               {{- range .Values.sparkConnect.lakekeeper.catalogs }}
               spark.sql.catalog.{{ .name }}           org.apache.iceberg.spark.SparkCatalog
@@ -134,7 +148,10 @@ spec:
               spark.hadoop.fs.AbstractFileSystem.s3.impl org.apache.hadoop.fs.s3a.S3A
               spark.jars                         ${spark_jars}
               EOF
-              exec /opt/spark/sbin/start-connect-server.sh
+              # Run the JVM as PID 1 so Kubernetes termination finalizes the event log.
+              exec /opt/spark/bin/spark-submit \
+                --class org.apache.spark.sql.connect.service.SparkConnectServer \
+                --name "Spark Connect server" spark-internal
           resources:
             {{- toYaml .Values.sparkConnect.resources | nindent 12 }}
           readinessProbe:

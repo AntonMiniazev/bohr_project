@@ -1,0 +1,5 @@
+image: "{{ .Environment.Values.sparkConnect.image.repository }}:{{ .Environment.Values.sparkConnect.image.tag }}"
+claimName: {{ .Environment.Values.ivyCache.name | quote }}
+endpoint: {{ .Environment.Values.sparkConnect.minio.endpoint | quote }}
+region: {{ .Environment.Values.sparkConnect.minio.region | quote }}
+publicUrl: {{ printf "https://%s" .Environment.Values.gateway.hosts.sparkHistory | quote }}

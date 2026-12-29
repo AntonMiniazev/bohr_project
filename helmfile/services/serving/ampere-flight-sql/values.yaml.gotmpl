@@ -18,7 +18,7 @@ minioEndpoint: {{ .Environment.Values.flightSql.minioEndpoint | quote }}
 catalogUri: http://lakekeeper.ampere.svc.cluster.local:8181/catalog
 oauthUri: https://login.microsoftonline.com/{{ .Environment.Values.lakekeeper.auth.tenantId }}/oauth2/v2.0/token
 oauthScope: api://{{ .Environment.Values.lakekeeper.auth.apiClientId }}/.default
-warehouse: gold
+warehouse: ampere-gold
 secrets:
   minio: minio-creds
   lakekeeper: lakekeeper-flight-client

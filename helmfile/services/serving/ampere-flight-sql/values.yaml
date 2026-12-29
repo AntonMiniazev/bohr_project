@@ -18,7 +18,7 @@ minioEndpoint: http://minio.ampere.svc.cluster.local:9000
 catalogUri: http://lakekeeper.ampere.svc.cluster.local:8181/catalog
 oauthUri: ""
 oauthScope: ""
-warehouse: gold
+warehouse: ampere-gold
 secrets:
   minio: minio-creds
   lakekeeper: lakekeeper-flight-client

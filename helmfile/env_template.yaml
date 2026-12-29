@@ -50,7 +50,7 @@ sparkConnect:
     hostname: spark-connect
   image:
     repository: spark
-    tag: "4.1.1-python3"
+    tag: "4.1.4-python3"
     pullPolicy: IfNotPresent
   service:
     port: 15002
@@ -66,6 +66,9 @@ sparkConnect:
       - ampere-iceberg-silver
       - ampere-iceberg-gold
       - ampere-raw
+      - ampere-bronze
+      - ampere-silver
+      - ampere-gold
   resources:
     requests:
       cpu: "2"
@@ -115,20 +118,15 @@ ivyCache:
     image: curlimages/curl:8.7.1
     ttlSecondsAfterFinished: 600
     urls:
-      - https://repo1.maven.org/maven2/software/amazon/awssdk/bundle/2.35.4/bundle-2.35.4.jar
-      - https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-aws/3.4.1/hadoop-aws-3.4.1.jar
-      - https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.3/postgresql-42.7.3.jar
-      - https://repo.maven.apache.org/maven2/org/apache/iceberg/iceberg-spark-runtime-4.1_2.13/1.12.0/iceberg-spark-runtime-4.1_2.13-1.12.0.jar
-      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.0/spark-sql-kafka-0-10_2.13-4.1.0.jar
-      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.0/spark-token-provider-kafka-0-10_2.13-4.1.0.jar
-      - https://repo.maven.apache.org/maven2/org/apache/kafka/kafka-clients/3.9.1/kafka-clients-3.9.1.jar
+      - https://repo.maven.apache.org/maven2/software/amazon/awssdk/bundle/2.29.52/bundle-2.29.52.jar
       - https://repo.maven.apache.org/maven2/org/apache/commons/commons-pool2/2.12.1/commons-pool2-2.12.1.jar
       - https://repo.maven.apache.org/maven2/org/apache/hadoop/hadoop-aws/3.4.2/hadoop-aws-3.4.2.jar
-      - https://repo.maven.apache.org/maven2/software/amazon/awssdk/bundle/2.29.52/bundle-2.29.52.jar
-      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-avro_2.13/4.1.0/spark-avro_2.13-4.1.0.jar
-      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-avro_2.13/4.1.1/spark-avro_2.13-4.1.1.jar
-      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.1/spark-sql-kafka-0-10_2.13-4.1.1.jar
-      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.1/spark-token-provider-kafka-0-10_2.13-4.1.1.jar
+      - https://repo.maven.apache.org/maven2/org/apache/iceberg/iceberg-spark-runtime-4.1_2.13/1.12.0/iceberg-spark-runtime-4.1_2.13-1.12.0.jar
+      - https://repo.maven.apache.org/maven2/org/apache/kafka/kafka-clients/3.9.1/kafka-clients-3.9.1.jar
+      - https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.3/postgresql-42.7.3.jar
+      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-avro_2.13/4.1.4/spark-avro_2.13-4.1.4.jar
+      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.4/spark-sql-kafka-0-10_2.13-4.1.4.jar
+      - https://repo.maven.apache.org/maven2/org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.4/spark-token-provider-kafka-0-10_2.13-4.1.4.jar
 
 ivyCacheNfs:
   enabled: true
@@ -190,6 +188,9 @@ lakekeeper:
     silver: ampere-iceberg-silver
     gold: ampere-iceberg-gold
     ampere-raw: ampere-raw
+    ampere-bronze: ampere-bronze
+    ampere-silver: ampere-silver
+    ampere-gold: ampere-gold
   auth:
     enabled: false
     tenantId: ENTRA_TENANT_ID
@@ -209,6 +210,8 @@ gateway:
     minioS3: s3.minio.local
     grafana: grafana.local
     sparkconnect: sparkconnect.local
+    sparkHistory: spark-history.local
+    sparkConnectUi: spark-connect-ui.local
     lakekeeper: lakekeeper.local
     apicurio: ""
   tls:

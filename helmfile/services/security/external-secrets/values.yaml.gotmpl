@@ -62,3 +62,23 @@ externalSecrets:
       data:
         - secretKey: api-secret-key
           remoteKey: airflow-api-secret-key
+    - name: ampere-curie-api-admin
+      targetName: ampere-curie-api-admin
+      refreshInterval: 1h
+      data:
+        - secretKey: admin-key
+          remoteKey: ampere-curie-admin-key
+    - name: spark-event-reader
+      refreshInterval: 1h
+      data:
+        - secretKey: AWS_ACCESS_KEY_ID
+          remoteKey: spark-event-reader-access-key
+        - secretKey: AWS_SECRET_ACCESS_KEY
+          remoteKey: spark-event-reader-secret-key
+    - name: spark-event-writer
+      refreshInterval: 1h
+      data:
+        - secretKey: AWS_ACCESS_KEY_ID
+          remoteKey: spark-event-writer-access-key
+        - secretKey: AWS_SECRET_ACCESS_KEY
+          remoteKey: spark-event-writer-secret-key
